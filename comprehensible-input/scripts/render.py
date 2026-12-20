@@ -1490,7 +1490,7 @@ def render_print_html(session: Dict[str, Any], fixation: float, saccade: int, bi
 <style>
   @page {{
     size: A4;
-    margin: 18mm 18mm 20mm 18mm;
+    margin: 15mm 16mm 16mm 16mm;
   }}
   * {{ box-sizing: border-box; }}
   body {{
@@ -1502,8 +1502,8 @@ def render_print_html(session: Dict[str, Any], fixation: float, saccade: int, bi
   }}
   .doc-header {{
     border-bottom: 1.5px solid #181B20;
-    padding-bottom: 10pt;
-    margin-bottom: 16pt;
+    padding-bottom: 8pt;
+    margin-bottom: 12pt;
   }}
   .eyebrow {{
     font-size: 8.5pt;
@@ -1530,11 +1530,11 @@ def render_print_html(session: Dict[str, Any], fixation: float, saccade: int, bi
   }}
   article {{
     font-family: "Georgia", "Songti SC", "PingFang SC", serif;
-    font-size: 11.2pt;
-    line-height: 1.78;
+    font-size: 10.8pt;
+    line-height: 1.72;
     color: #111317;
   }}
-  article p {{ margin: 0 0 10.5pt; orphans: 3; widows: 3; }}
+  article p {{ margin: 0 0 9pt; orphans: 3; widows: 3; }}
   article h2 {{ font-size: 13.5pt; margin: 14pt 0 6pt; break-after: avoid; }}
   article h3 {{ font-size: 11.8pt; margin: 11pt 0 5pt; break-after: avoid; }}
   article blockquote {{
@@ -1561,8 +1561,8 @@ def render_print_html(session: Dict[str, Any], fixation: float, saccade: int, bi
   }}
   .gl-print.recycled .gn-print {{ color: #2F6F4E; }}
   .glossary-section, .reflection-section {{
-    margin-top: 18pt;
-    padding-top: 10pt;
+    margin-top: 13pt;
+    padding-top: 8pt;
     border-top: 1pt solid #D1D5DB;
     break-inside: avoid-page;
   }}
@@ -1576,16 +1576,16 @@ def render_print_html(session: Dict[str, Any], fixation: float, saccade: int, bi
   .gloss-grid {{
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 7pt 12pt;
+    gap: 5pt 10pt;
   }}
   .g-card {{
     border: 0.6pt solid #E5E7EB;
     border-radius: 4pt;
-    padding: 6pt 8pt;
+    padding: 5pt 7pt;
     background: #FAF8F3;
     break-inside: avoid;
-    font-size: 8.5pt;
-    line-height: 1.42;
+    font-size: 8.2pt;
+    line-height: 1.38;
   }}
   .g-head {{ margin-bottom: 2pt; }}
   .g-num {{
@@ -1622,7 +1622,7 @@ def render_print_html(session: Dict[str, Any], fixation: float, saccade: int, bi
   .reflection-section li {{ margin-bottom: 4pt; }}
   .write-lines {{ margin-top: 8pt; }}
   .wline {{
-    height: 19pt;
+    height: 16pt;
     border-bottom: 0.6pt solid #D1D5DB;
   }}
 </style>
