@@ -26,7 +26,7 @@
 
 </details>
 
-**可打印 A4 PDF 讲义 & 3:4 阅读档案卡 PNG**（左/中：Chrome/Chromium/Edge 无头导出 2 页 A4 讲义；右：读完后自动生成的 `1080×1440` 暖纸编辑风阅读档案卡 PNG，支持在 CLI 或交互式 HTML 阅读器底部一键离线下载）：
+**可打印 A4 PDF 讲义 & 3:4 阅读档案卡 PNG**（左/中：Chrome/Chromium/Edge 无头导出 2 页 A4 讲义；右：读完后自动生成的 `1080×1440` 莫兰迪淡雅风阅读档案卡 PNG，支持在 CLI 或交互式 HTML 阅读器底部一键离线下载）：
 
 <table>
   <tr>
@@ -84,7 +84,7 @@
    - **对话内直出 Markdown**：标点严格留在 `**...**` 外侧，适合短文快速开读。
 4. **读后 30 秒轻收获卡 & 可下载 PNG 档案卡（`scripts/profile_mgr.py stats` + `render.py --formats card`）**：
    - **绝不读前中文剧透**；只有读完或回答复述后，才生成不超过 10 行的轻收获卡（地道化润色 + 1 句洞察 + `今日拿下` / `核心词块` / `下篇待复现` + 累计进度）。
-   - 同时支持导出 **`1080×1440` 暖纸编辑风 PNG 阅读档案卡**（CLI `--formats card` / `--card-only --profile <id>`，以及 HTML 阅读器底部的一键离线 Canvas 下载按钮）。
+   - 同时支持导出 **`1080×1440` 莫兰迪淡雅风 PNG 阅读档案卡**（CLI `--formats card` / `--card-only --profile <id>`，以及 HTML 阅读器底部的一键离线 Canvas 下载按钮）。
    - 后续阅读优先自然复现历史卡壳词；支持一键导出标准 **Anki CSV**（`export-anki`），也可在个人配置里挂接本地笔记库制卡工具。
 5. **无 Shell 自动降级**：若把 `SKILL.md` 放进无法执行 Python 的宿主环境，会自动退化为纯对话版流程，不报错卡死。
 

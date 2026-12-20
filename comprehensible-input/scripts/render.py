@@ -643,47 +643,47 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
 <title>{html.escape(session["title"])} — 可理解输入仿生阅读</title>
 <style>
   :root {{
-    --bg: #FAF8F3;
-    --surface: #FFFFFF;
-    --surface-soft: #F3EFE6;
-    --border: #E5DFD3;
-    --ink: #181B20;
-    --ink-soft: #596270;
-    --muted: #7C8594;
-    --accent: #B45309;
-    --accent-bg: #FEF3C7;
-    --sage: #2F6F4E;
-    --sage-bg: #E6F4EC;
-    --danger: #B91C1C;
-    --danger-bg: #FEE2E2;
+    --bg: #F2EFEA;
+    --surface: #F7F5F0;
+    --surface-soft: #EFECE6;
+    --border: #DDD8CE;
+    --ink: #2E3033;
+    --ink-soft: #5C5E62;
+    --muted: #8A8A86;
+    --accent: #9A7463;
+    --accent-bg: #F0E6E0;
+    --sage: #6E8578;
+    --sage-bg: #E6ECE8;
+    --danger: #A36B6B;
+    --danger-bg: #F3E7E7;
     --font-size: 19px;
     --line-height: 1.85;
     --reading-font: "Georgia", "Songti SC", "STSong", "PingFang SC", serif;
     --ui-font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
   }}
   [data-theme="sepia"] {{
-    --bg: #F3ECD8;
-    --surface: #FAF4E6;
-    --surface-soft: #EAE1C8;
-    --border: #D9CCA8;
-    --ink: #2B241B;
-    --ink-soft: #635747;
-    --muted: #847662;
+    --bg: #EFEAE0;
+    --surface: #F6F2E9;
+    --surface-soft: #E6E0D3;
+    --border: #D6CEBE;
+    --ink: #33302B;
+    --ink-soft: #67625A;
+    --muted: #8E877B;
   }}
   [data-theme="night"] {{
-    --bg: #15181E;
-    --surface: #1D2129;
-    --surface-soft: #252A34;
-    --border: #323946;
-    --ink: #E8ECF2;
-    --ink-soft: #9CA6B8;
-    --muted: #7D8799;
-    --accent: #F59E0B;
-    --accent-bg: rgba(245, 158, 11, 0.16);
-    --sage: #4ADE80;
-    --sage-bg: rgba(74, 222, 128, 0.14);
-    --danger: #F87171;
-    --danger-bg: rgba(248, 113, 113, 0.16);
+    --bg: #1B1D21;
+    --surface: #23262B;
+    --surface-soft: #2B2F36;
+    --border: #383D45;
+    --ink: #E2E0DC;
+    --ink-soft: #A5A4A0;
+    --muted: #828380;
+    --accent: #C29F8F;
+    --accent-bg: rgba(194, 159, 143, 0.16);
+    --sage: #88A394;
+    --sage-bg: rgba(136, 163, 148, 0.14);
+    --danger: #C99595;
+    --danger-bg: rgba(201, 149, 149, 0.16);
   }}
   [data-font="sans"] {{
     --reading-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", sans-serif;
@@ -1463,37 +1463,41 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
       return y + 72;
     }};
 
-    // Background linen & archival ivory card
-    ctx.fillStyle = "#EDE7DC"; ctx.fillRect(0, 0, W, H);
+    // Background linen & archival ivory card (Morandi palette)
+    ctx.fillStyle = "#E7E4DF"; ctx.fillRect(0, 0, W, H);
     rrect(36, 36, W - 72, H - 72, 32);
-    ctx.fillStyle = "#FAF7F0"; ctx.fill();
-    ctx.strokeStyle = "#DDD4C3"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = "#F7F5F0"; ctx.fill();
+    ctx.strokeStyle = "#DDD8CE"; ctx.lineWidth = 2; ctx.stroke();
 
-    // Top terracotta accent bar inside card clip
+    // Top Morandi gradient accent bar inside card clip
     ctx.save(); rrect(36, 36, W - 72, H - 72, 32); ctx.clip();
-    ctx.fillStyle = "#B45309"; ctx.fillRect(36, 36, W - 72, 10);
+    const topGrad = ctx.createLinearGradient(36, 36, W - 36, 36);
+    topGrad.addColorStop(0, "#A98B7C");
+    topGrad.addColorStop(0.55, "#98A39B");
+    topGrad.addColorStop(1, "#8D99A2");
+    ctx.fillStyle = topGrad; ctx.fillRect(36, 36, W - 72, 7);
     ctx.restore();
 
     // Masthead
-    ctx.fillStyle = "#B45309";
+    ctx.fillStyle = "#9A7463";
     ctx.font = '700 20px -apple-system, "PingFang SC", sans-serif';
     ctx.fillText("COMPREHENSIBLE INPUT  ·  阅读档案卡", 96, 118);
-    ctx.fillStyle = "#7B7265";
+    ctx.fillStyle = "#8A8A86";
     ctx.font = '500 20px -apple-system, "PingFang SC", sans-serif';
     const dStr = (CARD_META.date || "").replace(/-/g, ".");
     const dW = ctx.measureText(dStr).width;
     ctx.fillText(dStr, W - 186 - dW, 118);
     rrect(W - 166, 90, 70, 38, 8);
-    ctx.strokeStyle = "#B45309"; ctx.lineWidth = 2.5; ctx.stroke();
-    ctx.fillStyle = "#B45309";
+    ctx.strokeStyle = "#9A7463"; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = "#9A7463";
     ctx.font = '700 20px Georgia, serif';
     ctx.fillText("i+1", W - 148, 116);
 
     // Hairline
-    ctx.fillStyle = "#E5DDD0"; ctx.fillRect(96, 148, W - 192, 2);
+    ctx.fillStyle = "#DDD8CE"; ctx.fillRect(96, 148, W - 192, 2);
 
     // Learner Identity
-    ctx.fillStyle = "#1E1A16";
+    ctx.fillStyle = "#2E3033";
     ctx.font = '700 44px -apple-system, "PingFang SC", sans-serif';
     ctx.fillText(CARD_META.learnerName, 96, 224);
     const st = CARD_META.stats || {{}};
@@ -1502,8 +1506,8 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
     ctx.font = '600 22px -apple-system, "PingFang SC", sans-serif';
     const bW = ctx.measureText(badgeTxt).width + 34;
     rrect(96, 246, bW, 42, 21);
-    ctx.fillStyle = "#EFE9DC"; ctx.fill();
-    ctx.fillStyle = "#5B5247";
+    ctx.fillStyle = "#E8EAEB"; ctx.fill();
+    ctx.fillStyle = "#4C5257";
     ctx.fillText(badgeTxt, 113, 275);
 
     // 3 KPI cards
@@ -1516,55 +1520,55 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
     kpis.forEach(([k, v, sub], i) => {{
       const kx = 96 + i * (kw + 14);
       rrect(kx, 326, kw, 148, 20);
-      ctx.fillStyle = "#F3EDE1"; ctx.fill();
-      ctx.strokeStyle = "#E5DDD0"; ctx.lineWidth = 1.5; ctx.stroke();
-      ctx.fillStyle = "#7B7265"; ctx.font = '600 20px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillStyle = "#EFECE6"; ctx.fill();
+      ctx.strokeStyle = "#DDD8CE"; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = "#8A8A86"; ctx.font = '600 20px -apple-system, "PingFang SC", sans-serif';
       ctx.fillText(k, kx + 24, 368);
-      ctx.fillStyle = i === 1 ? "#235C3E" : "#1E1A16";
+      ctx.fillStyle = i === 1 ? "#4E6659" : "#2E3033";
       ctx.font = '700 38px Georgia, "PingFang SC", serif';
       ctx.fillText(v, kx + 24, 418);
-      ctx.fillStyle = "#6B6257"; ctx.font = '500 19px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillStyle = "#5C5E62"; ctx.font = '500 19px -apple-system, "PingFang SC", sans-serif';
       ctx.fillText(sub, kx + 24, 452);
     }});
 
     // Sweet-spot bar
-    ctx.fillStyle = "#7B7265"; ctx.font = '500 18px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillStyle = "#8A8A86"; ctx.font = '500 18px -apple-system, "PingFang SC", sans-serif';
     ctx.fillText("80%", 96, 514);
-    ctx.fillStyle = "#235C3E"; ctx.font = '600 18px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillStyle = "#4E6659"; ctx.font = '600 18px -apple-system, "PingFang SC", sans-serif';
     ctx.fillText("95%–98.4% 甜点区", 96 + (W - 192) * 0.72, 514);
     rrect(96, 526, W - 192, 16, 8);
-    ctx.fillStyle = "#EAE2D3"; ctx.fill();
+    ctx.fillStyle = "#E5E2DB"; ctx.fill();
     rrect(96 + (W - 192) * 0.75, 526, (W - 192) * 0.17, 16, 4);
-    ctx.fillStyle = "rgba(47, 111, 78, 0.35)"; ctx.fill();
+    ctx.fillStyle = "rgba(110, 133, 120, 0.42)"; ctx.fill();
     const covVal = CARD_META.coverage != null ? CARD_META.coverage : 96.5;
     const markerX = 96 + Math.max(0, Math.min(1, (covVal - 80) / 20)) * (W - 192);
     rrect(markerX - 5, 519, 10, 30, 5);
-    ctx.fillStyle = "#B45309"; ctx.fill();
+    ctx.fillStyle = "#9A7463"; ctx.fill();
 
     // Content takeaway box
     rrect(96, 586, W - 192, 268, 22);
-    ctx.fillStyle = "#F5EFE3"; ctx.fill();
-    ctx.fillStyle = "#B45309";
-    rrect(96, 586, 8, 268, 4); ctx.fill();
-    ctx.fillStyle = "#B45309"; ctx.font = '700 20px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillStyle = "#F1EEE8"; ctx.fill();
+    ctx.fillStyle = "#9A7463";
+    rrect(96, 586, 7, 268, 3.5); ctx.fill();
+    ctx.fillStyle = "#9A7463"; ctx.font = '700 20px -apple-system, "PingFang SC", sans-serif';
     ctx.fillText("本次收获  ·  TAKEAWAY", 132, 632);
-    ctx.fillStyle = "#1E1A16"; ctx.font = 'italic 700 30px Georgia, "Songti SC", serif';
+    ctx.fillStyle = "#2E3033"; ctx.font = 'italic 700 30px Georgia, "Songti SC", serif';
     const titleLines = wrapLines(CARD_META.title, W - 268, 2);
     titleLines.forEach((l, i) => ctx.fillText(l, 132, 678 + i * 38));
     const noteText = (state.notes && state.notes.trim()) || CARD_META.takeaway || "在 95%–98% 可理解甜点区完成本次仿生阅读。";
-    ctx.fillStyle = "#4F473E"; ctx.font = '400 24px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillStyle = "#5C5E62"; ctx.font = '400 24px -apple-system, "PingFang SC", sans-serif';
     const noteLines = wrapLines(noteText, W - 268, 3);
     noteLines.forEach((l, i) => ctx.fillText(l, 132, 764 + i * 34));
 
     // Vocab delta rows
     let vy = 900;
-    vy = drawPills("今日拿下", state.known, vy, "#E4F1E8", "#235C3E", "#2F6F4E");
-    vy = drawPills("核心词块", CARD_META.keyChunks || [], vy, "#EFE9DC", "#2F2A24", "#8A7D6B");
-    vy = drawPills("待复现词", state.stumbled, vy, "#FBF0D9", "#9A4A0B", "#B45309");
+    vy = drawPills("今日拿下", state.known, vy, "#E6ECE8", "#4E6659", "#6E8578");
+    vy = drawPills("核心词块", CARD_META.keyChunks || [], vy, "#E8EAEB", "#4C5257", "#8E969C");
+    vy = drawPills("待复现词", state.stumbled, vy, "#F0E6E0", "#785648", "#9A7463");
 
     // Footer
-    ctx.fillStyle = "#E5DDD0"; ctx.fillRect(96, H - 140, W - 192, 2);
-    ctx.fillStyle = "#7B7265"; ctx.font = '500 20px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillStyle = "#DDD8CE"; ctx.fillRect(96, H - 140, W - 192, 2);
+    ctx.fillStyle = "#8A8A86"; ctx.font = '500 20px -apple-system, "PingFang SC", sans-serif';
     ctx.fillText("Comprehensible Input + Bionic Reading", 96, H - 96);
     const fr = "95%–98% i+1 Sweet Spot";
     ctx.fillText(fr, W - 96 - ctx.measureText(fr).width, H - 96);
@@ -1689,13 +1693,13 @@ def render_print_html(session: Dict[str, Any], fixation: float, saccade: int, bi
     line-height: 1.5;
   }}
   .doc-header {{
-    border-bottom: 1.5px solid #181B20;
+    border-bottom: 1.5px solid #2E3033;
     padding-bottom: 8pt;
     margin-bottom: 12pt;
   }}
   .eyebrow {{
     font-size: 8.5pt;
-    color: #B45309;
+    color: #9A7463;
     font-weight: 700;
     letter-spacing: 0.06em;
     margin-bottom: 5pt;
@@ -1728,26 +1732,26 @@ def render_print_html(session: Dict[str, Any], fixation: float, saccade: int, bi
   article blockquote {{
     margin: 10pt 0;
     padding: 5pt 11pt;
-    border-left: 2.5pt solid #B45309;
-    background: #FAF8F3;
-    color: #374151;
+    border-left: 2.5pt solid #9A7463;
+    background: #F7F5F0;
+    color: #4C5257;
   }}
-  .bf {{ font-weight: 700; color: #111317; }}
-  .br {{ font-weight: 400; color: #4B5563; }}
+  .bf {{ font-weight: 700; color: #2E3033; }}
+  .br {{ font-weight: 400; color: #5C5E62; }}
   .gl-print {{
-    border-bottom: 1pt dotted #B45309;
+    border-bottom: 1pt dotted #9A7463;
     padding-bottom: 0.5pt;
   }}
-  .gl-print.recycled {{ border-bottom-color: #2F6F4E; }}
+  .gl-print.recycled {{ border-bottom-color: #6E8578; }}
   .gn-print {{
     font-family: -apple-system, "PingFang SC", sans-serif;
     font-size: 6.5pt;
-    color: #B45309;
+    color: #9A7463;
     font-weight: 700;
     margin-left: 1pt;
     vertical-align: super;
   }}
-  .gl-print.recycled .gn-print {{ color: #2F6F4E; }}
+  .gl-print.recycled .gn-print {{ color: #6E8578; }}
   .glossary-section, .reflection-section {{
     margin-top: 13pt;
     padding-top: 8pt;
@@ -1767,10 +1771,10 @@ def render_print_html(session: Dict[str, Any], fixation: float, saccade: int, bi
     gap: 5pt 10pt;
   }}
   .g-card {{
-    border: 0.6pt solid #E5E7EB;
+    border: 0.6pt solid #DDD8CE;
     border-radius: 4pt;
     padding: 5pt 7pt;
-    background: #FAF8F3;
+    background: #F7F5F0;
     break-inside: avoid;
     font-size: 8.2pt;
     line-height: 1.38;
@@ -1780,7 +1784,7 @@ def render_print_html(session: Dict[str, Any], fixation: float, saccade: int, bi
     display: inline-block;
     min-width: 12pt;
     text-align: center;
-    background: #B45309;
+    background: #9A7463;
     color: #fff;
     border-radius: 2pt;
     font-size: 7pt;
@@ -1788,12 +1792,12 @@ def render_print_html(session: Dict[str, Any], fixation: float, saccade: int, bi
     padding: 0 2pt;
     margin-right: 3pt;
   }}
-  .g-ipa {{ font-size: 7.8pt; color: #6B7280; margin-left: 3pt; }}
-  .g-pos {{ color: #B45309; font-style: italic; font-size: 8pt; }}
+  .g-ipa {{ font-size: 7.8pt; color: #8A8A86; margin-left: 3pt; }}
+  .g-pos {{ color: #9A7463; font-style: italic; font-size: 8pt; }}
   .rec-tag {{
     font-size: 6.8pt;
-    color: #2F6F4E;
-    background: #E6F4EC;
+    color: #4E6659;
+    background: #E6ECE8;
     border-radius: 2pt;
     padding: 0 3pt;
     margin-left: 3pt;
@@ -1910,9 +1914,9 @@ def render_card_html(session: Dict[str, Any], for_screenshot: bool = True) -> st
     padding: 0;
     width: {'540px' if for_screenshot else 'auto'};
     height: {'720px' if for_screenshot else 'auto'};
-    background: #EDE7DC;
+    background: #E7E4DF;
     font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
-    color: #1E1A16;
+    color: #2E3033;
     -webkit-font-smoothing: antialiased;
     overflow: {'hidden' if for_screenshot else 'auto'};
   }}
@@ -1921,20 +1925,20 @@ def render_card_html(session: Dict[str, Any], for_screenshot: bool = True) -> st
     height: 720px;
     padding: 18px;
     margin: 0 auto;
-    background: #EDE7DC;
+    background: #E7E4DF;
   }}
   .card {{
     position: relative;
     width: 100%;
     height: 100%;
-    background: #FAF7F0;
-    border: 1px solid #DDD4C3;
+    background: #F7F5F0;
+    border: 1px solid #DDD8CE;
     border-radius: 16px;
     overflow: hidden;
     display: flex;
     flex-direction: column;
     padding: 24px 28px 20px;
-    box-shadow: 0 10px 28px rgba(45, 34, 22, 0.08);
+    box-shadow: 0 10px 26px rgba(46, 48, 51, 0.06);
   }}
   .card::before {{
     content: "";
@@ -1942,22 +1946,22 @@ def render_card_html(session: Dict[str, Any], for_screenshot: bool = True) -> st
     top: 0;
     left: 0;
     right: 0;
-    height: 5px;
-    background: linear-gradient(90deg, #B45309 0%, #D97706 60%, #2F6F4E 100%);
+    height: 3.5px;
+    background: linear-gradient(90deg, #A98B7C 0%, #98A39B 55%, #8D99A2 100%);
   }}
   .masthead {{
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding-bottom: 12px;
-    border-bottom: 1px solid #E5DDD0;
+    border-bottom: 1px solid #DDD8CE;
     margin-bottom: 16px;
   }}
   .eyebrow {{
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.12em;
-    color: #B45309;
+    color: #9A7463;
     text-transform: uppercase;
   }}
   .mast-right {{
@@ -1967,15 +1971,15 @@ def render_card_html(session: Dict[str, Any], for_screenshot: bool = True) -> st
   }}
   .date-txt {{
     font-size: 10.5px;
-    color: #7B7265;
+    color: #8A8A86;
     font-variant-numeric: tabular-nums;
   }}
   .seal {{
     font-family: Georgia, serif;
     font-size: 10.5px;
     font-weight: 700;
-    color: #B45309;
-    border: 1.5px solid #B45309;
+    color: #9A7463;
+    border: 1.5px solid #9A7463;
     border-radius: 5px;
     padding: 1px 6px;
     line-height: 1.3;
@@ -1988,14 +1992,14 @@ def render_card_html(session: Dict[str, Any], for_screenshot: bool = True) -> st
     font-weight: 700;
     letter-spacing: -0.015em;
     margin: 0 0 6px;
-    color: #1E1A16;
+    color: #2E3033;
   }}
   .level-pill {{
     display: inline-block;
     font-size: 11px;
     font-weight: 600;
-    color: #5B5247;
-    background: #EFE9DC;
+    color: #4C5257;
+    background: #E8EAEB;
     border-radius: 99px;
     padding: 3px 11px;
   }}
@@ -2006,15 +2010,15 @@ def render_card_html(session: Dict[str, Any], for_screenshot: bool = True) -> st
     margin-bottom: 13px;
   }}
   .kpi {{
-    background: #F3EDE1;
-    border: 1px solid #E5DDD0;
+    background: #EFECE6;
+    border: 1px solid #DDD8CE;
     border-radius: 10px;
     padding: 10px 11px;
   }}
   .kpi-k {{
     font-size: 9.5px;
     font-weight: 600;
-    color: #7B7265;
+    color: #8A8A86;
     margin-bottom: 4px;
     letter-spacing: 0.03em;
   }}
@@ -2022,14 +2026,14 @@ def render_card_html(session: Dict[str, Any], for_screenshot: bool = True) -> st
     font-family: Georgia, "PingFang SC", serif;
     font-size: 19px;
     font-weight: 700;
-    color: #1E1A16;
+    color: #2E3033;
     line-height: 1.15;
     margin-bottom: 4px;
   }}
-  .kpi-v.sage-txt {{ color: #235C3E; }}
+  .kpi-v.sage-txt {{ color: #4E6659; }}
   .kpi-sub {{
     font-size: 9.5px;
-    color: #6B6257;
+    color: #5C5E62;
   }}
   .kpi-badge {{
     display: inline-block;
@@ -2038,8 +2042,8 @@ def render_card_html(session: Dict[str, Any], for_screenshot: bool = True) -> st
     border-radius: 4px;
     padding: 1px 5px;
   }}
-  .kpi-badge.sage {{ background: #E4F1E8; color: #235C3E; }}
-  .kpi-badge.amber {{ background: #FBF0D9; color: #9A4A0B; }}
+  .kpi-badge.sage {{ background: #E6ECE8; color: #4E6659; }}
+  .kpi-badge.amber {{ background: #F0E6E0; color: #785648; }}
   .gauge-wrap {{
     margin-bottom: 16px;
   }}
@@ -2047,17 +2051,17 @@ def render_card_html(session: Dict[str, Any], for_screenshot: bool = True) -> st
     display: flex;
     justify-content: space-between;
     font-size: 9px;
-    color: #8A7F70;
+    color: #8A8A86;
     margin-bottom: 4px;
   }}
   .gauge-labels .sweet-lbl {{
-    color: #235C3E;
+    color: #4E6659;
     font-weight: 600;
   }}
   .gauge-bar {{
     position: relative;
     height: 8px;
-    background: #EAE2D3;
+    background: #E5E2DB;
     border-radius: 99px;
   }}
   .gauge-zone {{
@@ -2067,7 +2071,7 @@ def render_card_html(session: Dict[str, Any], for_screenshot: bool = True) -> st
     top: 0;
     bottom: 0;
     border-radius: 3px;
-    background: rgba(47, 111, 78, 0.36);
+    background: rgba(110, 133, 120, 0.42);
   }}
   .gauge-marker {{
     position: absolute;
@@ -2075,13 +2079,13 @@ def render_card_html(session: Dict[str, Any], for_screenshot: bool = True) -> st
     bottom: -3px;
     width: 5px;
     border-radius: 3px;
-    background: #B45309;
+    background: #9A7463;
     transform: translateX(-2.5px);
-    box-shadow: 0 0 0 1.5px #FAF7F0;
+    box-shadow: 0 0 0 1.5px #F7F5F0;
   }}
   .takeaway-box {{
-    background: #F5EFE3;
-    border-left: 3.5px solid #B45309;
+    background: #F1EEE8;
+    border-left: 3px solid #9A7463;
     border-radius: 0 10px 10px 0;
     padding: 12px 15px;
     margin-bottom: 16px;
@@ -2090,7 +2094,7 @@ def render_card_html(session: Dict[str, Any], for_screenshot: bool = True) -> st
     font-size: 9.5px;
     font-weight: 700;
     letter-spacing: 0.08em;
-    color: #B45309;
+    color: #9A7463;
     margin-bottom: 5px;
   }}
   .takeaway-title {{
@@ -2099,7 +2103,7 @@ def render_card_html(session: Dict[str, Any], for_screenshot: bool = True) -> st
     font-weight: 700;
     font-size: 14.5px;
     line-height: 1.32;
-    color: #1E1A16;
+    color: #2E3033;
     margin: 0 0 6px;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -2109,7 +2113,7 @@ def render_card_html(session: Dict[str, Any], for_screenshot: bool = True) -> st
   .takeaway-body {{
     font-size: 11.8px;
     line-height: 1.58;
-    color: #4F473E;
+    color: #5C5E62;
     margin: 0;
     display: -webkit-box;
     -webkit-line-clamp: 4;
@@ -2128,13 +2132,13 @@ def render_card_html(session: Dict[str, Any], for_screenshot: bool = True) -> st
     align-items: start;
     gap: 8px;
     padding-bottom: 8px;
-    border-bottom: 1px dashed #E5DDD0;
+    border-bottom: 1px dashed #DDD8CE;
   }}
   .delta-row:last-child {{ border-bottom: none; }}
   .delta-label {{
     font-size: 10.5px;
     font-weight: 600;
-    color: #7B7265;
+    color: #8A8A86;
     padding-top: 4px;
   }}
   .delta-pills {{
@@ -2158,21 +2162,21 @@ def render_card_html(session: Dict[str, Any], for_screenshot: bool = True) -> st
     border-radius: 50%;
     display: inline-block;
   }}
-  .pill-sage {{ background: #E4F1E8; color: #235C3E; }}
-  .pill-sage .dot {{ background: #2F6F4E; }}
-  .pill-stone {{ background: #EFE9DC; color: #2F2A24; }}
-  .pill-stone .dot {{ background: #8A7D6B; }}
-  .pill-amber {{ background: #FBF0D9; color: #9A4A0B; }}
-  .pill-amber .dot {{ background: #B45309; }}
+  .pill-sage {{ background: #E6ECE8; color: #4E6659; }}
+  .pill-sage .dot {{ background: #6E8578; }}
+  .pill-stone {{ background: #E8EAEB; color: #4C5257; }}
+  .pill-stone .dot {{ background: #8E969C; }}
+  .pill-amber {{ background: #F0E6E0; color: #785648; }}
+  .pill-amber .dot {{ background: #9A7463; }}
   .footer {{
     margin-top: auto;
     padding-top: 11px;
-    border-top: 1px solid #E5DDD0;
+    border-top: 1px solid #DDD8CE;
     display: flex;
     justify-content: space-between;
     align-items: center;
     font-size: 9.5px;
-    color: #7B7265;
+    color: #8A8A86;
     letter-spacing: 0.02em;
   }}
   .dl-bar {{
@@ -2183,10 +2187,10 @@ def render_card_html(session: Dict[str, Any], for_screenshot: bool = True) -> st
     justify-content: space-between;
     gap: 10px;
     font-size: 12px;
-    color: #5B5247;
+    color: #5C5E62;
   }}
   .dl-bar button {{
-    background: #B45309;
+    background: #9A7463;
     color: #fff;
     border: none;
     border-radius: 8px;
