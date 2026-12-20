@@ -439,15 +439,31 @@ class TestPortabilityAudit(unittest.TestCase):
             "agent-" + "reach",
         ]
         targets = []
-        for pattern in ("SKILL.md", "README.md", "web-prompt.md", "references/*.md", "scripts/*.py"):
+        for pattern in ("SKILL.md", "README.md", "web-prompt.md", "doubao-setup.md", "references/*.md", "scripts/*.py"):
             targets.extend(sorted(skill_root.glob(pattern)))
-        self.assertTrue(len(targets) >= 7)
+        self.assertTrue(len(targets) >= 9)
         for p in targets:
             if p.resolve() == Path(__file__).resolve():
                 continue
             txt = p.read_text(encoding="utf-8")
             for tok in forbidden:
                 self.assertNotIn(tok, txt, f"Personal/host leak {tok!r} found in {p}")
+
+    def test_build_webapp_standalone_html(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "index.html"
+            res = subprocess.run(
+                [sys.executable, str(SCRIPTS_DIR / "build_webapp.py"), "--out", str(out)],
+                capture_output=True, text=True, timeout=30,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertTrue(out.exists() and out.stat().st_size > 180000)
+            txt = out.read_text(encoding="utf-8")
+            self.assertIn("DecompressionStream", txt)
+            self.assertIn("VOCAB_ANCHORS", txt)
+            self.assertIn("pernicious", txt)
+            self.assertIn("豆包", txt)
+            self.assertIn("card-preview-img", txt)
 
 
 if __name__ == "__main__":

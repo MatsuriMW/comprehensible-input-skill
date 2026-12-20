@@ -38,14 +38,24 @@
 
 ---
 
-## 两个版本，按你的工具选
+## 三种零门槛用法（手机 / 电脑 / 豆包全覆盖）
 
 | 版本 | 适合谁 | 入口 | 依赖 |
 | --- | --- | --- | --- |
+| **手机 / 电脑离线网页版** | 国内普通用户、微信/Safari/安卓/电脑（**无需翻墙、无需装插件**） | 单个文件 [`docs/index.html`](./docs/index.html)（269 KB，双击即开、断网可用） | 零安装、零 Key、零服务器 |
+| **豆包 / DeepSeek / Kimi / 元宝 提示词版** | 习惯直接打开国产 AI App 聊天的人 | 30 秒建智能体：[`doubao-setup.md`](./doubao-setup.md) + [`web-prompt.md`](./web-prompt.md) | 零安装、零代码 |
 | **Agent Skill 完整版** | Claude Code / Codex / Cursor / Antigravity 用户 | `./install.sh` 安装 `comprehensible-input/` | Python 3.9+（**零第三方依赖**，macOS / Windows / Linux） |
-| **网页 AI 免安装版** | ChatGPT / Claude 网页版 / Gemini Gems / Kimi / 豆包 | 直接复制 [`web-prompt.md`](./web-prompt.md) | 零安装、零代码 |
 
-> **给学生发材料？** 学生不用装任何东西——直接把 Agent 版产出的单个离线 `.html`（发微信双击即开，可调仿生强度、点词先英英再中文、标记卡壳词）或 2 页 A4 `.pdf` 讲义发给学生就行。
+> **最推荐的国内手机「黄金闭环」**：在 `docs/index.html` 粘贴原文 → 0 秒实测覆盖率并点「复制精准改写指令」→ 粘进 **豆包 / DeepSeek / Kimi** 改写 → 粘回网页确认落在 `95%–98.4%` → 莫兰迪仿生阅读 + 微信**长按保存 `1080×1440` 档案卡 PNG**！
+
+<table>
+  <tr>
+    <td width="66%"><img src="docs/webapp-desktop.png" alt="离线单文件网页版桌面端预览" width="100%"></td>
+    <td width="34%"><img src="docs/webapp-mobile.png" alt="离线单文件网页版手机 390px 预览" width="100%"></td>
+  </tr>
+</table>
+
+> **给学生发材料？** 学生不用装任何东西——直接把单个离线 `docs/index.html` 或 Agent 版产出的 `.html` / 2 页 A4 `.pdf` 讲义发到微信就行。
 
 ---
 
@@ -186,9 +196,10 @@ python3 comprehensible-input/scripts/profile_mgr.py config \
   --flashcard-adapter "generic"
 ```
 
-### 网页 AI 免安装版
+### 豆包 / DeepSeek / Kimi / 元宝 免安装版
 
-直接打开 [`web-prompt.md`](./web-prompt.md)，把虚线之间的内容粘贴到 ChatGPT / Claude / Gemini / Kimi / 豆包即可。
+1. **豆包 30 秒建智能体**：照 [`doubao-setup.md`](./doubao-setup.md) 粘贴名称、简介、开场白和 [`web-prompt.md`](./web-prompt.md) 人设即可在手机上点开即用。
+2. **其他国产/海外网页 AI**：直接把 [`web-prompt.md`](./web-prompt.md) 虚线内正文发成新对话第一条（换对话时贴回 `【我的阅读档案卡】` 即可续读）。
 
 ## 目录结构
 
@@ -197,9 +208,13 @@ comprehensible-input-skill/
 ├── README.md
 ├── LICENSE                     # 代码/提示词 MIT；词频表来自 wordfreq (CC BY-SA 4.0)
 ├── install.sh                  # 一键安装脚本
-├── sync.sh                     # 维护者同步脚本
-├── web-prompt.md               # 网页 AI 免安装单页提示词
-├── docs/                       # README 真实渲染预览图
+├── sync.sh                     # 维护者同步 + 重建离线网页版脚本
+├── web-prompt.md               # 豆包 / DeepSeek / Kimi / 网页 AI 通用提示词
+├── doubao-setup.md             # 国内手机/电脑 30 秒配置指南（含豆包智能体模板）
+├── docs/                       # 离线单文件网页版 + README 真实渲染预览图
+│   ├── index.html              # 269 KB 零依赖离线莫兰迪网页版（内置 35k 词库）
+│   ├── webapp-desktop.png
+│   ├── webapp-mobile.png
 │   ├── html-reader.png
 │   ├── pdf-page1.png
 │   ├── pdf-page2.png
@@ -208,6 +223,7 @@ comprehensible-input-skill/
     ├── SKILL.md
     ├── README.md
     ├── web-prompt.md
+    ├── doubao-setup.md
     ├── assets/en_zipf.tsv.gz
     ├── references/
     │   ├── level-guide.md
@@ -221,6 +237,7 @@ comprehensible-input-skill/
         ├── profile_mgr.py
         ├── analyze.py
         ├── render.py
+        ├── build_webapp.py
         ├── benchmark.py
         └── test_suite.py
 ```
