@@ -1,0 +1,97 @@
+{
+  "description": "12-passage synthetic CEFR A1-C2 calibration corpus (2 passages per band) + 18 adversarial normalization assertions.",
+  "passages": [
+    {
+      "id": "a1_morning",
+      "tier": "A1",
+      "topic": "everyday",
+      "text": "I get up at seven in the morning. I wash my face and eat breakfast with my family. My mother makes bread and eggs, and we drink warm milk. After breakfast, I walk to school with my friend Tom. Our school is not far from my home. In class, we read short books and write simple words. At noon, I eat lunch with my friends and play a game in the yard. I go home at four and help my dad cook dinner. At night, I read a little and go to bed early."
+    },
+    {
+      "id": "a1_market",
+      "tier": "A1",
+      "topic": "everyday",
+      "text": "Today is Sunday, and the weather is very nice. My sister and I go to the small shop near the park. We want to buy some apples, milk, and a big bag of rice. The man in the shop smiles and says hello to us. My sister sees a red cup on the table and asks for it. I pay the money and put the food in my bag. On the way home, we sit under a tree and eat two sweet apples. We feel happy because it is a quiet and good day."
+    },
+    {
+      "id": "a2_train_reading",
+      "tier": "A2",
+      "topic": "lifestyle",
+      "text": "Last month I started reading short English stories on the train every morning. At first I felt nervous whenever I met a new word, and I wanted to stop and check my phone right away. However, my teacher told me to keep moving and guess the meaning from the rest of the sentence. Within two weeks, the stories became much easier to follow. Now I actually look forward to that quiet ride before work, because twenty relaxed minutes each day feels far better than studying for hours once a week."
+    },
+    {
+      "id": "a2_community_garden",
+      "tier": "A2",
+      "topic": "society",
+      "text": "Last spring our neighborhood turned an empty corner lot into a shared garden. Neighbors brought old tools, wooden boxes, and small bags of seeds on Saturday morning. Even children helped carry water from the tap across the street. Over the summer we grew tomatoes, green beans, and bright yellow flowers. People who used to walk past without speaking began stopping to share cooking tips and extra vegetables. By autumn, the garden gave us fresh food, cleaner air, and a much friendlier street."
+    },
+    {
+      "id": "b1_habit_loops",
+      "tier": "B1",
+      "topic": "psychology",
+      "text": "Building a steady reading habit depends far more on convenience than on dramatic bursts of willpower. If your book stays buried inside a heavy backpack, you will rarely reach for it after a tiring afternoon. Placing a single article on your desk—or opening it before you unlock social media—removes most of the friction that normally stops beginners. Psychologists often note that small, repeatable cues outperform ambitious goals that collapse by Friday. Once the routine feels effortless, readers naturally extend their sessions without needing strict reminders or rewards."
+    },
+    {
+      "id": "b1_remote_teams",
+      "tier": "B1",
+      "topic": "business",
+      "text": "Distributed teams often discover that quick chat messages can create more confusion than real clarity. When colleagues work across different time zones, brief questions turn into endless threads filled with half-finished context. Productive groups solve this problem by writing down clear proposals, naming open risks, and sharing concrete deadlines before asking for feedback. Although careful writing takes a few extra minutes up front, it saves hours of unnecessary meetings later and helps quieter members contribute thoughtful ideas on equal footing."
+    },
+    {
+      "id": "b2_attention_economy",
+      "tier": "B2",
+      "topic": "tech",
+      "text": "Modern software platforms compete ruthlessly for fragmented human attention, optimizing notifications to interrupt deep concentration whenever curiosity dips. Over time, frequent context switching erodes our tolerance for sustained ambiguity, making long-form argument feel strangely exhausting. Yet users are rarely helpless victims of interface design. By introducing modest friction—muting non-urgent alerts, batching correspondence, and reading offline in uncluttered formats—individuals gradually reclaim cognitive autonomy. The goal is not digital nostalgia, but deliberate stewardship of scarce mental bandwidth."
+    },
+    {
+      "id": "b2_supply_chains",
+      "tier": "B2",
+      "topic": "economics",
+      "text": "For decades, global manufacturers prized efficiency above resilience, trimming warehouse inventories until components arrived hours before assembly. That tightly coupled model lowered retail prices dramatically, yet it left critical industries vulnerable to minor disruptions at distant ports or semiconductor plants. Following several costly bottlenecks, executives began weighing redundancy as sensible insurance rather than wasteful overhead. Diversifying suppliers across regions inevitably raises baseline costs, forcing consumers and policymakers alike to confront an uncomfortable trade-off between affordability and reliability."
+    },
+    {
+      "id": "c1_urban_density",
+      "tier": "C1",
+      "topic": "policy",
+      "text": "Debates over urban zoning routinely caricature density as a binary choice between sterile towers and bucolic suburbs, obscuring a far richer continuum of mid-rise neighborhoods. Empirical studies across European and East Asian cities suggest that walkable blocks anchored by transit corridors lower per-capita emissions while fostering spontaneous civic interaction. Nevertheless, deregulation alone rarely yields equitable outcomes; without parallel investments in public parks, tenant protections, and affordable housing, surging land values quickly displace the very service workers who sustain metropolitan vitality."
+    },
+    {
+      "id": "c1_scientific_replication",
+      "tier": "C1",
+      "topic": "science",
+      "text": "Contemporary science rewards novelty far more handsomely than verification, skewing incentives across prestigious journals and grant committees alike. Researchers pursuing eye-catching statistical anomalies face subtle pressure to massage analytical pipelines until borderline findings cross conventional significance thresholds. When independent laboratories later attempt exact replications, headline effects frequently attenuate or vanish altogether. Restoring epistemic credibility requires structural reforms: preregistering hypotheses, archiving raw datasets transparently, and elevating rigorous null results as indispensable contributions rather than regrettable dead ends."
+    },
+    {
+      "id": "c2_sla_discourse",
+      "tier": "C2",
+      "topic": "academic",
+      "text": "Contemporary pedagogical discourse routinely conflates mere emotional engagement with genuine linguistic acquisition, overlooking the rigorous calibration required to sustain cognitive momentum. When learners confront recalcitrant passages saturated with arcane terminology, convoluted subordinate clauses, and elliptical idioms, their finite working memory becomes inundated long before semantic synthesis can occur. Rather than inferring unfamiliar expressions organically from surrounding clues, they oscillate relentlessly between fragmented lines and bilingual dictionaries, eroding fluency and precipitating acute disengagement."
+    },
+    {
+      "id": "c2_literary_criticism",
+      "tier": "C2",
+      "topic": "humanities",
+      "text": "Aesthetic criticism oscillates precariously between hagiographic reverence and reductive historicism, risking either sentimental mystification or cynical flattening of recalcitrant texts. The discerning exegete resists both temptations, attending meticulously to syntactic dissonance, unspoken ellipses, and tonal ambiguity without hastily domesticating strangeness into comforting platitudes. Meaning emerges not as an inert kernel awaiting extraction, but as an unstable negotiation among authorial craft, archival residue, and the reader's contingent interpretive horizon."
+    }
+  ],
+  "adversarial_tokens": [
+    { "id": "inflect_ed", "word": "analyzed", "expect_min_lemma": "analyze", "type": "inflection" },
+    { "id": "inflect_ing_double", "word": "running", "expect_min_lemma": "run", "type": "inflection" },
+    { "id": "inflect_stop", "word": "stopped", "expect_min_lemma": "stop", "type": "inflection" },
+    { "id": "inflect_ies", "word": "studies", "expect_min_lemma": "study", "type": "inflection" },
+    { "id": "inflect_irreg_child", "word": "children", "expect_min_lemma": "child", "type": "irregular" },
+    { "id": "inflect_irreg_went", "word": "went", "expect_min_lemma": "go", "type": "irregular" },
+    { "id": "inflect_irreg_better", "word": "better", "expect_min_lemma": "good", "type": "irregular" },
+    { "id": "inflect_irreg_analyses", "word": "analyses", "expect_min_lemma": "analysis", "type": "irregular" },
+    { "id": "uk_ise", "word": "realised", "expect_min_lemma": "realize", "type": "uk_spelling" },
+    { "id": "uk_our", "word": "colour", "expect_min_lemma": "color", "type": "uk_spelling" },
+    { "id": "uk_re", "word": "centre", "expect_min_lemma": "center", "type": "uk_spelling" },
+    { "id": "uk_ising", "word": "organising", "expect_min_lemma": "organize", "type": "uk_spelling" },
+    { "id": "contraction_dont", "word": "don't", "expect_min_zipf": 5.5, "type": "contraction" },
+    { "id": "contraction_couldnt", "word": "couldn't", "expect_min_zipf": 5.5, "type": "contraction" },
+    { "id": "possessive", "word": "learner's", "expect_min_lemma": "learner", "type": "possessive" },
+    { "id": "hyphen_well_known", "word": "well-known", "expect_min_zipf": 4.0, "type": "hyphen" },
+    { "id": "hyphen_hard", "word": "recalcitrant-prose", "expect_max_zipf": 3.5, "type": "hyphen" },
+    { "id": "proper_noun_excl", "sentence": "In Shanghai, Krashen gave seminars.", "level": "C1", "expect_excluded": "Krashen", "type": "proper_noun" }
+  ]
+}

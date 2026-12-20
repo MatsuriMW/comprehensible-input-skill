@@ -1,0 +1,26 @@
+[
+  {
+    "id": "case1_academic_b1",
+    "title": "Academic SLA Excerpt -> B1 (高考)",
+    "target_level": "B1",
+    "target_alias": "高考 / 高中 B1",
+    "stumbled_seed": "cognitive",
+    "text": "Contemporary pedagogical discourse routinely conflates mere emotional engagement with genuine linguistic acquisition, overlooking the rigorous calibration required to sustain cognitive momentum. When learners confront recalcitrant passages saturated with arcane terminology, convoluted subordinate clauses, and elliptical idioms, their finite working memory becomes inundated long before semantic synthesis can occur. Rather than inferring unfamiliar expressions organically from surrounding clues, they oscillate relentlessly between fragmented lines and bilingual dictionaries. This arduous deciphering erodes comprehension fluency, precipitates acute frustration, and ultimately extinguishes the fragile motivation that originally drew them toward authentic material."
+  },
+  {
+    "id": "case2_tech_a2",
+    "title": "Dense AI/Tech Excerpt -> A2 (初中/中考)",
+    "target_level": "A2",
+    "target_alias": "中考 / 初中 A2",
+    "stumbled_seed": "algorithm",
+    "text": "Modern recommendation engines deploy sophisticated machine-learning algorithms to anticipate user preferences instantaneously, orchestrating feeds that maximize dwell time rather than intellectual nourishment. Beneath the seemingly benevolent veneer of personalization, subtle feedback loops gradually homogenize cultural exposure, nudging consumers toward sensationalist extremes while marginalizing nuanced inquiry. Software architects rarely harbor malicious intent; nonetheless, optimizing exclusively for engagement metrics inevitably incentivizes addictive interface patterns that erode deliberate attention spans across every demographic cohort."
+  },
+  {
+    "id": "case3_economist_b2",
+    "title": "Dense Economics Commentary -> B2 (雅思 6.5)",
+    "target_level": "B2",
+    "target_alias": "雅思 6.5 / B2",
+    "stumbled_seed": "incentive",
+    "text": "Proponents of fiscal austerity frequently underestimate the macroeconomic multipliers governing depressed economies, extrapolating household budgeting intuitions to sovereign balance sheets with perilous nonchalance. When aggregate demand falters simultaneously across private households and leveraged enterprises, precipitate retrenchment exacerbates unemployment, contracts taxable revenue, and paradoxically inflates debt-to-GDP ratios. Policymakers confront an acute structural incentive problem: voters reward rhetorically tidy promises of immediate thrift, even when countercyclical public investment would catalyze far more durable recovery and fiscal solvency."
+  }
+]

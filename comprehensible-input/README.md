@@ -33,27 +33,27 @@ comprehensible-input/
 ├── references/
 │   ├── level-guide.md        # A1–C2 ↔ 考试对照与 i+1 改写校验原则
 │   └── flashcard-bridge.md   # 高频卡壳词导出 Anki CSV / 可选制卡桥接
-└── scripts/
-    ├── profile_mgr.py        # 档案、输出偏好、配置与 Anki 导出
-    ├── analyze.py            # 可读性与词频覆盖率分析
-    ├── render.py             # 四形态确定性渲染器
-    └── test_suite.py         # 自包含单元测试与可移植性检查
+├── scripts/
+│   ├── profile_mgr.py        # 档案、输出偏好、配置与 Anki 导出
+│   ├── analyze.py            # 可读性与词频覆盖率分析
+│   ├── render.py             # 四形态确定性渲染器
+│   ├── benchmark.py          # 量化基准（分级单调性、仿生精确率、Agent vs Web 对照）
+│   └── test_suite.py         # 自包含单元测试与可移植性检查
+└── evals/
+    ├── corpus_levels.json    # 12 篇 A1–C2 语料 + 18 条对抗归一化用例
+    ├── cases.json            # 3 组 Agent vs Web 对照改写用例
+    ├── runs/                 # 对照评测记录
+    └── results.json          # 最新基准跑分
 ```
 
-## 个人配置（与 Skill 目录解耦）
+## 常用触发词
 
-学习档案与个人路径存放在仓库外的 `~/.config/comprehensible-input/`（可通过 `CI_CONFIG_DIR` 或 `--config-dir` 覆盖）：
+- 中文：`可理解输入`、`i+1`、`i+1 改写`、`仿生阅读`、`英文分级阅读`、`降维改写`、`外刊改写`、`英文文章太难`、`读不下去`、`给学生改英文阅读材料`、`原版文章脚手架`、`测英语文章难度`
+- 英文：`comprehensible input`、`bionic reading`
 
-```bash
-python3 scripts/profile_mgr.py config \
-  --out-dir "~/Documents/Comprehensible-Input" \
-  --obsidian-dir "<你的 Obsidian 文件夹路径>" \
-  --obsidian-wikilinks "英语学习,可理解输入" \
-  --flashcard-adapter "generic"
-```
-
-## 运行测试
+## 运行测试与基准
 
 ```bash
 python3 scripts/test_suite.py
+python3 scripts/benchmark.py
 ```
