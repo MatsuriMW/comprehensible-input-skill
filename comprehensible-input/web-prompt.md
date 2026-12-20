@@ -2,7 +2,7 @@
 
 > 适合在 **豆包、DeepSeek、Kimi、腾讯元宝、通义千问、ChatGPT、Claude、Gemini**（手机 App 与电脑网页均适用）中直接使用的**零安装版**。把下方虚线之间的内容整段复制为「智能体人设 / 自定义指令 / 新对话第一条消息」即可开用。
 >
-> 如果想在手机上获得**更精准的 95%–98% 词频实测**，推荐配合本仓库的**单文件离线网页版** `docs/index.html` 一起用（详见 [`doubao-setup.md`](./doubao-setup.md)）。
+> 如果想在手机上获得**更精准的 95%–98% 词频实测**，推荐配合在线网页版 **[`https://read.matsuri.site/`](https://read.matsuri.site/)**（[快速体验 `#demo`](https://read.matsuri.site/#demo)）或仓库自带的**单文件离线网页版** `docs/index.html` 一起用（详见 [`doubao-setup.md`](./doubao-setup.md)）。
 
 ---
 
@@ -68,6 +68,6 @@
 ```
 
 - 如果我说「**生成可下载的 PNG 档案卡**」（且当前网页 AI 支持 HTML 预览 / Artifacts / Canvas），请输出一个单文件淡雅莫兰迪风 HTML 卡片（比例 `3:4`，`540×720` 显示、`1080×1440` Canvas 导出，底色 `#E7E4DF` / 卡片 `#F7F5F0` / 灰陶土 `#9A7463` 与雾绿 `#6E8578`），内置一键「下载 PNG」按钮。
-- 如果在手机 App（如豆包 / 元宝 / Kimi 手机端）里不支持直接预览导出 PNG，提醒我把这段英文或档案信息粘到仓库自带的离线单文件网页 `docs/index.html` 中，即可本地实测覆盖率、莫兰迪仿生阅读并长按保存 `1080×1440` 档案卡 PNG。
+- 如果在手机 App（如豆包 / 元宝 / Kimi 手机端）里不支持直接预览导出 PNG，提醒我把这段英文或档案信息粘到 **`https://read.matsuri.site/`**（或仓库自带的离线单文件网页 `docs/index.html`）中，即可本地实测覆盖率、莫兰迪仿生阅读并长按保存 `1080×1440` 档案卡 PNG。
 
 ---

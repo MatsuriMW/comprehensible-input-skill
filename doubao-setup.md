@@ -32,11 +32,12 @@
 
 ---
 
-## 方式二：离线单文件莫兰迪网页版 `docs/index.html`（零安装 · 零 API · 微信/Safari/电脑通用）
+## 方式二：网页版（[`https://read.matsuri.site/`](https://read.matsuri.site/) · 离线单文件 `docs/index.html`）
 
 纯对话 AI 有个天然短板：在没有脚本兜底时，它容易**高估自己改写稿的简单程度**（见 README 基准 Suite 3 实测：纯对话版平均高估 `4.51 pp`）。
 
-本仓库提供了一个**约 230 KB 的单个离线 HTML 文件**（`docs/index.html`），发到微信/手机文件里双击即开，**断网也能用**：
+- **在线直开（手机 / 电脑浏览器 / 微信推荐）**：[`https://read.matsuri.site/`](https://read.matsuri.site/)（点此一键载入示例：[`https://read.matsuri.site/#demo`](https://read.matsuri.site/#demo)）
+- **离线备份（断网可用）**：仓库内约 269 KB 的单个 HTML 文件 `docs/index.html`，发到微信/手机文件里双击即开。
 
 - 内置 **35,000 词离线 Zipf 词频表**（零联网、零 Key）
 - **10 词 30 秒互动速测** + 中考/高考/四级/六级/雅思/托福/GRE 滑块连续标定 + 多学习者档案
@@ -48,7 +49,7 @@
 
 ## 强烈推荐的「黄金闭环」（手机 1 分钟跑完）
 
-1. 在 **`docs/index.html`** 粘贴原文 → 立刻看到真实覆盖率（例如 `62%`，太难）和具体超纲词清单。
+1. 打开 **[`https://read.matsuri.site/`](https://read.matsuri.site/)**（或离线 **`docs/index.html`**）粘贴原文 → 立刻看到真实覆盖率（例如 `62%`，太难）和具体超纲词清单。
 2. 点页面上的 **「复制精准改写指令」**（自动带上你的目标词汇量、要替换的 `i+2+` 生词和要复现的历史卡壳词）。
 3. 切到 **豆包 / DeepSeek / Kimi** 粘贴发送 → 秒出保留深度的改写稿。
-4. 把改写稿粘回 **`docs/index.html`** 点 **「体检并仿生阅读」** → **0 秒确认真落在 95%–98.4% 甜点区** → 顺滑读完、点词标记、长按保存莫兰迪档案卡 PNG！
+4. 把改写稿粘回 **`https://read.matsuri.site/`**（或 `docs/index.html`）点 **「体检并仿生阅读」** → **0 秒确认真落在 95%–98.4% 甜点区** → 顺滑读完、点词标记、长按保存莫兰迪档案卡 PNG！

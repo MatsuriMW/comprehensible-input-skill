@@ -42,11 +42,11 @@
 
 | 版本 | 适合谁 | 入口 | 依赖 |
 | --- | --- | --- | --- |
-| **手机 / 电脑离线网页版** | 国内普通用户、微信/Safari/安卓/电脑（**无需翻墙、无需装插件**） | 单个文件 [`docs/index.html`](./docs/index.html)（269 KB，双击即开、断网可用） | 零安装、零 Key、零服务器 |
+| **手机 / 电脑离线网页版** | 国内普通用户、微信/Safari/安卓/电脑（**无需翻墙、无需装插件**） | **在线直开：[`https://read.matsuri.site/`](https://read.matsuri.site/)**（[快速体验 `#demo`](https://read.matsuri.site/#demo)）；断网备份：单文件 [`docs/index.html`](./docs/index.html)（269 KB） | 零安装、零 Key、零服务器 |
 | **豆包 / DeepSeek / Kimi / 元宝 提示词版** | 习惯直接打开国产 AI App 聊天的人 | 30 秒建智能体：[`doubao-setup.md`](./doubao-setup.md) + [`web-prompt.md`](./web-prompt.md) | 零安装、零代码 |
 | **Agent Skill 完整版** | Claude Code / Codex / Cursor / Antigravity 用户 | `./install.sh` 安装 `comprehensible-input/` | Python 3.9+（**零第三方依赖**，macOS / Windows / Linux） |
 
-> **最推荐的国内手机「黄金闭环」**：在 `docs/index.html` 粘贴原文 → 0 秒实测覆盖率并点「复制精准改写指令」→ 粘进 **豆包 / DeepSeek / Kimi** 改写 → 粘回网页确认落在 `95%–98.4%` → 莫兰迪仿生阅读 + 微信**长按保存 `1080×1440` 档案卡 PNG**！
+> **最推荐的国内手机「黄金闭环」**：打开 [`https://read.matsuri.site/`](https://read.matsuri.site/)（或离线 `docs/index.html`）粘贴原文 → 0 秒实测覆盖率并点「复制精准改写指令」→ 粘进 **豆包 / DeepSeek / Kimi** 改写 → 粘回网页确认落在 `95%–98.4%` → 莫兰迪仿生阅读 + 微信**长按保存 `1080×1440` 档案卡 PNG**！
 
 <table>
   <tr>
@@ -261,7 +261,7 @@ comprehensible-input-skill/
 
 ## English
 
-**comprehensible-input** is an open-source Agent Skill (for Claude Code, Codex, Cursor, Antigravity) plus a zero-install web-AI prompt ([`web-prompt.md`](./web-prompt.md)) that operationalizes Krashen's **`i+1` Comprehensible Input** hypothesis with deterministic **Bionic Reading**.
+**comprehensible-input** is an open-source Agent Skill (for Claude Code, Codex, Cursor, Antigravity), a live zero-install Morandi web app ([`https://read.matsuri.site/`](https://read.matsuri.site/) · offline backup [`docs/index.html`](./docs/index.html)), and a web-AI prompt ([`web-prompt.md`](./web-prompt.md)) that operationalizes Krashen's **`i+1` Comprehensible Input** hypothesis with deterministic **Bionic Reading**.
 
 Instead of relying on vague advice like "just read what interests you," the Agent Skill uses a zero-dependency Python 3.9+ stdlib pipeline backed by an offline 35,000-entry Zipf frequency table to keep texts inside the **95%–98.4% known-word sweet spot**:
 - **`scripts/analyze.py`**: computes `FRE`, `FK Grade`, lexical coverage, `i+1` / `i+2+` word lists, proper-noun exclusions, and recycled stumbled words — with closed-loop verification after rewriting.
