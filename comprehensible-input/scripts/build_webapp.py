@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
 """Build a self-contained offline Morandi HTML web app (zero CDN, zero API key).
 
-Embeds assets/en_zipf.tsv.gz (35k English words) as base64 gzip decoded in-browser
+Embeds assets/en_zipf.txt (35k English words) as base64 gzip decoded in-browser
 via native DecompressionStream('gzip'). Works on iPhone Safari, Android, WeChat,
 and desktop browsers completely offline, bridging cleanly to 豆包 / DeepSeek / Kimi.
 """
 
 import argparse
 import base64
+import gzip
 import json
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 SKILL_ROOT = SCRIPT_DIR.parent
-WORDLIST_PATH = SKILL_ROOT / "assets" / "en_zipf.tsv.gz"
+WORDLIST_PATH = SKILL_ROOT / "assets" / "en_zipf.txt"
 DEFAULT_OUT = SKILL_ROOT / "dist" / "comprehensible-input-reader.html"
 
 HTML_TEMPLATE = r"""<!DOCTYPE html>
@@ -1371,7 +1372,8 @@ initUI();
 
 
 def build_webapp(out_path: Path) -> Path:
-    b64 = base64.b64encode(WORDLIST_PATH.read_bytes()).decode("ascii")
+    gz_bytes = gzip.compress(WORDLIST_PATH.read_bytes(), compresslevel=9, mtime=0)
+    b64 = base64.b64encode(gz_bytes).decode("ascii")
     html = HTML_TEMPLATE.replace("__WORDLIST_B64__", b64)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(html, encoding="utf-8")

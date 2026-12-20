@@ -81,7 +81,7 @@
 
 ## 它管什么（四步闭环 + 四种输出）
 
-1. **难度体检（`scripts/analyze.py`）**：离线 35,000 条 Zipf 词频表（158 KB），输出 `FRE`、`FK Grade`、已知词覆盖率、`i+1` 与 `i+2+` 词表、专有名词过滤与历史卡壳词命中。
+1. **难度体检（`scripts/analyze.py`）**：离线 35,000 条 Zipf 词频表（448 KB 纯文本），输出 `FRE`、`FK Grade`、已知词覆盖率、`i+1` 与 `i+2+` 词表、专有名词过滤与历史卡壳词命中。
 2. **智能路由与闭环改写**：
    - `≥ 98.5%`（泛读区）：直接仿生开读或建议升半档。
    - `95.0%–98.4%`（**理想甜点区**）：保留原文，只给 `i+1` 词块做轻量渐进提示。
@@ -156,7 +156,7 @@ python3 comprehensible-input/scripts/test_suite.py
 
 ### 这些评测不能说明的
 
-- **词表是近似，不是真实大脑词汇量**：`en_zipf.tsv.gz` 用 `35,000` 个表层词形 + 轻量词形还原近似词族，无法精确区分熟词僻义（如 *bank* / *address*）、高频短语动词组合或领域专有高频词。
+- **词表是近似，不是真实大脑词汇量**：`en_zipf.txt` 用 `35,000` 个表层词形 + 轻量词形还原近似词族，无法精确区分熟词僻义（如 *bank* / *address*）、高频短语动词组合或领域专有高频词。
 - **没有覆盖真实人类阅读理解测试**：指标衡量的是「文本难度分布与排版保真」，并没有做真人眼动或阅读理解速度对照实验；仿生阅读本身在学术界也因人而异，所以 HTML 阅读器里保留了随时一键开关和强度滑块。
 - **只覆盖英文阅读输入**：暂不包含听力、口语输出或其他语种。
 - **Suite 3 样本量较小（`n=3`）且 Web 侧仅测了一款模型**：换用不同底模（如更强或更弱的推理模型）时，Web 版的自估偏差与手打仿生准确率会有波动。
@@ -175,6 +175,14 @@ python3 comprehensible-input/scripts/test_suite.py
 ## 安装与配置
 
 ### Agent Skill 完整版
+
+**方式 A：SkillHub 一键安装（`v1.0.0` 已提交审核，过审后可用）**
+
+```bash
+skillhub install comprehensible-input --namespace user_1e879f9b
+```
+
+**方式 B：从 GitHub 克隆安装**
 
 ```bash
 git clone https://github.com/MatsuriMW/comprehensible-input-skill.git
@@ -224,7 +232,7 @@ comprehensible-input-skill/
     ├── README.md
     ├── web-prompt.md
     ├── doubao-setup.md
-    ├── assets/en_zipf.tsv.gz
+    ├── assets/en_zipf.txt
     ├── references/
     │   ├── level-guide.md
     │   └── flashcard-bridge.md
@@ -245,7 +253,7 @@ comprehensible-input-skill/
 ## 许可
 
 - 代码、脚本、评测与提示词：**MIT License**（见 [LICENSE](./LICENSE)）。
-- 内置词频表 `comprehensible-input/assets/en_zipf.tsv.gz` 派生自 [`wordfreq`](https://github.com/rspeer/wordfreq)，遵循 **CC BY-SA 4.0**。
+- 内置词频表 `comprehensible-input/assets/en_zipf.txt` 派生自 [`wordfreq`](https://github.com/rspeer/wordfreq)，遵循 **CC BY-SA 4.0**。
 
 ---
 
@@ -261,4 +269,4 @@ Instead of relying on vague advice like "just read what interests you," the Agen
 - **`scripts/profile_mgr.py`**: manages multiple learner profiles (self + students), separate short/long output preferences, stumbled-word tracking, and universal Anki CSV export.
 - **`scripts/benchmark.py`**: reproducible 3-suite evaluation. Highlights: `12/12` level monotonicity (`Spearman ρ = 0.9537` at B1), `18/18` adversarial normalization checks, `100.0%` deterministic bionic exact-match (`~+828` BPE tokens/500w saved vs LLM hand-bolding), and a 3-case head-to-head showing closed-loop Agent adaptations hitting the sweet spot **`3/3 (100%)`** vs **`0/3 (0%)`** for unassisted zero-tool web-AI estimates (mean `|error|` **`4.51 pp`**).
 
-License: MIT for code & prompts; `en_zipf.tsv.gz` derived from `wordfreq` under CC BY-SA 4.0.
+License: MIT for code & prompts; `en_zipf.txt` derived from `wordfreq` under CC BY-SA 4.0.

@@ -2,7 +2,6 @@
 """Deterministic i+1 readability and lexical coverage analyzer (stdlib only)."""
 
 import argparse
-import gzip
 import json
 import re
 import sys
@@ -14,7 +13,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
 import profile_mgr  # noqa: E402
 
-WORDLIST_PATH = SCRIPT_DIR.parent / "assets" / "en_zipf.tsv.gz"
+WORDLIST_PATH = SCRIPT_DIR.parent / "assets" / "en_zipf.txt"
 
 # Calibrated to 35k wordfreq Zipf surface forms + lemmatization
 CEFR_ZIPF_CUTOFF: Dict[str, float] = {
@@ -85,7 +84,7 @@ VOWEL_GROUP_PAT = re.compile(r"[aeiouy]+", re.IGNORECASE)
 
 def load_freq_map(path: Path = WORDLIST_PATH) -> Dict[str, float]:
     freq: Dict[str, float] = {}
-    with gzip.open(path, "rt", encoding="utf-8") as f:
+    with open(path, "r", encoding="utf-8") as f:
         for line in f:
             line = line.strip()
             if not line:

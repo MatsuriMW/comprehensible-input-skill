@@ -1,5 +1,12 @@
 ---
 name: comprehensible-input
+slug: comprehensible-input
+version: 1.0.0
+displayName: "可理解输入 + 仿生阅读（Comprehensible Input）"
+summary: "把英文文章量化调到 95%–98% 已知词甜点区的可理解输入（i+1）与确定性仿生阅读闭环，内置 35,000 词离线词频表、HTML/PDF/Obsidian/档案卡 PNG 四形态输出、单文件莫兰迪离线网页版与豆包零门槛配置。"
+tags: [english-learning, comprehensible-input, bionic-reading, cefr, reading]
+license: MIT
+homepage: https://github.com/MatsuriMW/comprehensible-input-skill
 description: Assist Krashen Comprehensible Input (i+1) English reading paired with deterministic Bionic Reading (仿生阅读). Diagnoses text difficulty (Flesch-Kincaid / FRE + lexical coverage against 95%–98% sweet spot), adapts overly hard authentic material down to i+1 without dumbing down ideas, scaffolds sweet-spot originals with non-intrusive English-first glosses, tracks multiple learner profiles (self + students), remembers separate short/long output preferences (interactive HTML reader, printable PDF, Obsidian Markdown, or chat rendering), exports recurring stumbled words to Anki CSV (or optional flashcard adapter), and falls back cleanly in no-shell chat environments. Make sure to use this skill whenever the user mentions 可理解输入, comprehensible input, i+1, i+1 改写, 仿生阅读, bionic reading, 英文分级阅读, 降维改写, 外刊改写, 英文文章太难, 读不下去, 给学生改英文阅读材料, 原版文章脚手架, 测英语文章难度, or pastes/links an English article asking to read it comfortably at their level — even if they don't name all parts at once. Do NOT use for plain full-text translation or general Socratic concept tutoring (`socratic-tutor`).
 ---
 
