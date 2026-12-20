@@ -330,6 +330,11 @@ def _normalize_session(data: Dict[str, Any]) -> Dict[str, Any]:
         "paragraphs": paragraphs,
         "glosses": ordered_glosses,
         "reflection": data.get("reflection", []) or [],
+        "takeaway": data.get("takeaway", ""),
+        "graduated_words": data.get("graduated_words", []) or [],
+        "stumbled_words": data.get("stumbled_words", []) or [],
+        "key_chunks": data.get("key_chunks", []) or [],
+        "stats": data.get("stats") or {},
     }
 
 
@@ -598,6 +603,19 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
         {"enabled": bionic_enabled, "fixation": fixation, "saccade": saccade},
         ensure_ascii=False,
     )
+    card_meta_json = json.dumps({
+        "title": session["title"],
+        "date": session["date"],
+        "learnerName": learner.get("name", "我"),
+        "level": learner.get("level", "B2"),
+        "examAlias": learner.get("exam_alias", ""),
+        "wordCount": diag.get("word_count", 0),
+        "coverage": cov_num if cov is not None else None,
+        "takeaway": session.get("takeaway", ""),
+        "modeLabel": _mode_label(session["mode"]),
+        "keyChunks": (session.get("key_chunks") or [g["term"] for g in glosses])[:4],
+        "stats": session.get("stats") or {},
+    }, ensure_ascii=False).replace("</", "<\\/")
     reflection_html = ""
     if session["reflection"]:
         items = "".join(f"<li>{html.escape(q)}</li>" for q in session["reflection"])
@@ -1115,7 +1133,8 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
   <section class="card feedback-card">
     <div class="feedback-row">
       <div><strong>本次词汇反馈：</strong>卡壳 <span id="cnt-stumbled">0</span> · 已标熟 <span id="cnt-known">0</span></div>
-      <div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button id="btn-dl-card" class="active">下载阅读档案卡 PNG</button>
         <button id="btn-copy-fb">复制反馈给 AI</button>
         <span id="copy-toast"></span>
       </div>
@@ -1146,6 +1165,7 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
   const PROFILE_ID = {profile_id};
   const STORAGE_KEY = {storage_key};
   const INIT_BIONIC = {init_state_json};
+  const CARD_META = {card_meta_json};
 
   const state = Object.assign({{
     bionic: INIT_BIONIC.enabled,
@@ -1390,6 +1410,174 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
 
   const nb = document.getElementById("notes-box");
   if (nb) nb.oninput = (e) => {{ state.notes = e.target.value; save(); }};
+
+  function downloadProfileCardPNG() {{
+    const W = 1080, H = 1440;
+    const canvas = document.createElement("canvas");
+    canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext("2d");
+
+    const rrect = (x, y, w, h, r) => {{
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }};
+    const wrapLines = (text, maxW, maxLines) => {{
+      const lines = [];
+      let cur = "";
+      for (const ch of String(text || "")) {{
+        const test = cur + ch;
+        if (ctx.measureText(test).width > maxW && cur) {{
+          lines.push(cur);
+          cur = ch === " " ? "" : ch;
+          if (lines.length >= maxLines) break;
+        }} else {{ cur = test; }}
+      }}
+      if (cur && lines.length < maxLines) lines.push(cur);
+      return lines;
+    }};
+    const drawPills = (label, items, yStart, bg, fg, dotColor) => {{
+      if (!items.length) return yStart;
+      ctx.font = '600 22px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillStyle = "#7B7265";
+      ctx.fillText(label, 96, yStart + 28);
+      let x = 260, y = yStart;
+      ctx.font = '500 24px -apple-system, "PingFang SC", sans-serif';
+      for (const raw of items.slice(0, 6)) {{
+        const txt = String(raw);
+        const tw = ctx.measureText(txt).width;
+        const pw = tw + 42;
+        if (x + pw > W - 96 && x > 260) {{ x = 260; y += 54; }}
+        rrect(x, y, pw, 42, 21);
+        ctx.fillStyle = bg; ctx.fill();
+        ctx.fillStyle = dotColor;
+        ctx.beginPath(); ctx.arc(x + 17, y + 21, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = fg;
+        ctx.fillText(txt, x + 30, y + 29);
+        x += pw + 12;
+      }}
+      return y + 72;
+    }};
+
+    // Background linen & archival ivory card
+    ctx.fillStyle = "#EDE7DC"; ctx.fillRect(0, 0, W, H);
+    rrect(36, 36, W - 72, H - 72, 32);
+    ctx.fillStyle = "#FAF7F0"; ctx.fill();
+    ctx.strokeStyle = "#DDD4C3"; ctx.lineWidth = 2; ctx.stroke();
+
+    // Top terracotta accent bar inside card clip
+    ctx.save(); rrect(36, 36, W - 72, H - 72, 32); ctx.clip();
+    ctx.fillStyle = "#B45309"; ctx.fillRect(36, 36, W - 72, 10);
+    ctx.restore();
+
+    // Masthead
+    ctx.fillStyle = "#B45309";
+    ctx.font = '700 20px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillText("COMPREHENSIBLE INPUT  ·  阅读档案卡", 96, 118);
+    ctx.fillStyle = "#7B7265";
+    ctx.font = '500 20px -apple-system, "PingFang SC", sans-serif';
+    const dStr = (CARD_META.date || "").replace(/-/g, ".");
+    const dW = ctx.measureText(dStr).width;
+    ctx.fillText(dStr, W - 186 - dW, 118);
+    rrect(W - 166, 90, 70, 38, 8);
+    ctx.strokeStyle = "#B45309"; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = "#B45309";
+    ctx.font = '700 20px Georgia, serif';
+    ctx.fillText("i+1", W - 148, 116);
+
+    // Hairline
+    ctx.fillStyle = "#E5DDD0"; ctx.fillRect(96, 148, W - 192, 2);
+
+    // Learner Identity
+    ctx.fillStyle = "#1E1A16";
+    ctx.font = '700 44px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillText(CARD_META.learnerName, 96, 224);
+    const st = CARD_META.stats || {{}};
+    const vocab = st.vocab_size || 0;
+    const badgeTxt = [CARD_META.level, CARD_META.examAlias, vocab ? ("~" + vocab.toLocaleString() + " 词") : ""].filter(Boolean).join(" · ");
+    ctx.font = '600 22px -apple-system, "PingFang SC", sans-serif';
+    const bW = ctx.measureText(badgeTxt).width + 34;
+    rrect(96, 246, bW, 42, 21);
+    ctx.fillStyle = "#EFE9DC"; ctx.fill();
+    ctx.fillStyle = "#5B5247";
+    ctx.fillText(badgeTxt, 113, 275);
+
+    // 3 KPI cards
+    const kpis = [
+      ["累计阅读", (st.total_readings || 1) + " 篇", ((st.total_words_read || CARD_META.wordCount || 0).toLocaleString()) + " 词"],
+      ["本次覆盖率", CARD_META.coverage != null ? CARD_META.coverage.toFixed(1) + "%" : "—", (CARD_META.coverage >= 95 && CARD_META.coverage <= 98.4) ? "i+1 甜点区" : CARD_META.modeLabel],
+      ["词汇标定", vocab ? "~" + vocab.toLocaleString() : CARD_META.level, "熟 " + state.known.length + " · 卡 " + state.stumbled.length]
+    ];
+    const kw = (W - 192 - 28) / 3;
+    kpis.forEach(([k, v, sub], i) => {{
+      const kx = 96 + i * (kw + 14);
+      rrect(kx, 326, kw, 148, 20);
+      ctx.fillStyle = "#F3EDE1"; ctx.fill();
+      ctx.strokeStyle = "#E5DDD0"; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = "#7B7265"; ctx.font = '600 20px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(k, kx + 24, 368);
+      ctx.fillStyle = i === 1 ? "#235C3E" : "#1E1A16";
+      ctx.font = '700 38px Georgia, "PingFang SC", serif';
+      ctx.fillText(v, kx + 24, 418);
+      ctx.fillStyle = "#6B6257"; ctx.font = '500 19px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(sub, kx + 24, 452);
+    }});
+
+    // Sweet-spot bar
+    ctx.fillStyle = "#7B7265"; ctx.font = '500 18px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillText("80%", 96, 514);
+    ctx.fillStyle = "#235C3E"; ctx.font = '600 18px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillText("95%–98.4% 甜点区", 96 + (W - 192) * 0.72, 514);
+    rrect(96, 526, W - 192, 16, 8);
+    ctx.fillStyle = "#EAE2D3"; ctx.fill();
+    rrect(96 + (W - 192) * 0.75, 526, (W - 192) * 0.17, 16, 4);
+    ctx.fillStyle = "rgba(47, 111, 78, 0.35)"; ctx.fill();
+    const covVal = CARD_META.coverage != null ? CARD_META.coverage : 96.5;
+    const markerX = 96 + Math.max(0, Math.min(1, (covVal - 80) / 20)) * (W - 192);
+    rrect(markerX - 5, 519, 10, 30, 5);
+    ctx.fillStyle = "#B45309"; ctx.fill();
+
+    // Content takeaway box
+    rrect(96, 586, W - 192, 268, 22);
+    ctx.fillStyle = "#F5EFE3"; ctx.fill();
+    ctx.fillStyle = "#B45309";
+    rrect(96, 586, 8, 268, 4); ctx.fill();
+    ctx.fillStyle = "#B45309"; ctx.font = '700 20px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillText("本次收获  ·  TAKEAWAY", 132, 632);
+    ctx.fillStyle = "#1E1A16"; ctx.font = 'italic 700 30px Georgia, "Songti SC", serif';
+    const titleLines = wrapLines(CARD_META.title, W - 268, 2);
+    titleLines.forEach((l, i) => ctx.fillText(l, 132, 678 + i * 38));
+    const noteText = (state.notes && state.notes.trim()) || CARD_META.takeaway || "在 95%–98% 可理解甜点区完成本次仿生阅读。";
+    ctx.fillStyle = "#4F473E"; ctx.font = '400 24px -apple-system, "PingFang SC", sans-serif';
+    const noteLines = wrapLines(noteText, W - 268, 3);
+    noteLines.forEach((l, i) => ctx.fillText(l, 132, 764 + i * 34));
+
+    // Vocab delta rows
+    let vy = 900;
+    vy = drawPills("今日拿下", state.known, vy, "#E4F1E8", "#235C3E", "#2F6F4E");
+    vy = drawPills("核心词块", CARD_META.keyChunks || [], vy, "#EFE9DC", "#2F2A24", "#8A7D6B");
+    vy = drawPills("待复现词", state.stumbled, vy, "#FBF0D9", "#9A4A0B", "#B45309");
+
+    // Footer
+    ctx.fillStyle = "#E5DDD0"; ctx.fillRect(96, H - 140, W - 192, 2);
+    ctx.fillStyle = "#7B7265"; ctx.font = '500 20px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillText("Comprehensible Input + Bionic Reading", 96, H - 96);
+    const fr = "95%–98% i+1 Sweet Spot";
+    ctx.fillText(fr, W - 96 - ctx.measureText(fr).width, H - 96);
+
+    const a = document.createElement("a");
+    a.download = "reading-card-" + (PROFILE_ID || "learner") + "-" + (CARD_META.date || "today") + ".png";
+    a.href = canvas.toDataURL("image/png");
+    a.click();
+    document.getElementById("copy-toast").textContent = "已下载 1080×1440 阅读档案卡 PNG";
+  }}
+
+  const dlBtn = document.getElementById("btn-dl-card");
+  if (dlBtn) dlBtn.onclick = downloadProfileCardPNG;
 
   document.getElementById("btn-copy-fb").onclick = async () => {{
     const text = [
@@ -1644,6 +1832,478 @@ def render_print_html(session: Dict[str, Any], fixation: float, saccade: int, bi
 """
 
 
+def _format_stumbled_pill(item: Any) -> str:
+    if isinstance(item, dict):
+        w = str(item.get("word", "")).strip()
+        c = int(item.get("count", 1) or 1)
+        return f"{w} ×{c}" if c > 1 else w
+    return str(item).strip()
+
+
+def render_card_html(session: Dict[str, Any], for_screenshot: bool = True) -> str:
+    """Editorial Paper Atelier 3:4 Reading Profile Card (540x720 CSS -> 1080x1440 @2x PNG)."""
+    learner = session["learner"]
+    diag = session["diagnosis"]
+    stats = session.get("stats") or {}
+
+    name = learner.get("name") or stats.get("name") or "Reader"
+    level = learner.get("level") or stats.get("level") or "B2"
+    exam_alias = learner.get("exam_alias") or stats.get("exam_alias") or ""
+    vocab_size = stats.get("vocab_size") or diag.get("vocab_size") or 0
+    total_readings = stats.get("total_readings") or 1
+    total_words = stats.get("total_words_read") or diag.get("word_count") or 0
+    cov = diag.get("known_coverage_pct")
+    if cov is None:
+        cov = stats.get("avg_coverage")
+    cov_num = float(cov) if cov is not None else 96.5
+    bar_pct = max(0.0, min(100.0, (cov_num - 80.0) / 20.0 * 100.0))
+    in_sweet = 95.0 <= cov_num <= 98.4
+    cov_sub = "i+1 甜点区" if in_sweet else _mode_label(session["mode"])
+    cov_sub_cls = "kpi-badge sage" if in_sweet else "kpi-badge amber"
+
+    date_display = session["date"].replace("-", ".")
+    identity_bits = [level]
+    if exam_alias and exam_alias != level and not exam_alias.startswith("约 "):
+        identity_bits.append(exam_alias)
+    if vocab_size:
+        identity_bits.append(f"~{int(vocab_size):,} 词")
+    identity_tag = " · ".join(identity_bits)
+
+    takeaway = session.get("takeaway") or session.get("subtitle") or "在 95%–98% 已知词甜点区完成一次流畅的仿生阅读。"
+    graduated = [str(w).strip() for w in (session.get("graduated_words") or []) if str(w).strip()][:6]
+    if not graduated and stats.get("recent_known"):
+        graduated = [str(w).strip() for w in stats["recent_known"][:6]]
+    chunks = [str(w).strip() for w in (session.get("key_chunks") or [g["term"] for g in session["glosses"]]) if str(w).strip()][:4]
+    stumbled_raw = session.get("stumbled_words") or stats.get("top_stumbled") or []
+    stumbled = [_format_stumbled_pill(x) for x in stumbled_raw if _format_stumbled_pill(x)][:6]
+
+    def _pill_row(label: str, items: List[str], cls: str) -> str:
+        if not items:
+            return ""
+        pills = "".join(f'<span class="pill {cls}"><i class="dot"></i>{html.escape(x)}</span>' for x in items)
+        return f'<div class="delta-row"><div class="delta-label">{html.escape(label)}</div><div class="delta-pills">{pills}</div></div>'
+
+    delta_html = "".join([
+        _pill_row("今日拿下", graduated, "pill-sage"),
+        _pill_row("核心词块", chunks, "pill-stone"),
+        _pill_row("下篇待复现", stumbled, "pill-amber"),
+    ])
+
+    dl_bar_html = ""
+    if not for_screenshot:
+        dl_bar_html = (
+            '<div class="dl-bar">'
+            '<button onclick="window.print()">打印 / 另存为 PDF</button>'
+            '<span class="dl-tip">提示：使用本机 Chrome/Chromium/Edge 自动导出 1080×1440 PNG</span>'
+            '</div>'
+        )
+
+    return f"""<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>{html.escape(name)} — 阅读档案卡</title>
+<style>
+  * {{ box-sizing: border-box; }}
+  html, body {{
+    margin: 0;
+    padding: 0;
+    width: {'540px' if for_screenshot else 'auto'};
+    height: {'720px' if for_screenshot else 'auto'};
+    background: #EDE7DC;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
+    color: #1E1A16;
+    -webkit-font-smoothing: antialiased;
+    overflow: {'hidden' if for_screenshot else 'auto'};
+  }}
+  .frame {{
+    width: 540px;
+    height: 720px;
+    padding: 18px;
+    margin: 0 auto;
+    background: #EDE7DC;
+  }}
+  .card {{
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background: #FAF7F0;
+    border: 1px solid #DDD4C3;
+    border-radius: 16px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding: 24px 28px 20px;
+    box-shadow: 0 10px 28px rgba(45, 34, 22, 0.08);
+  }}
+  .card::before {{
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 5px;
+    background: linear-gradient(90deg, #B45309 0%, #D97706 60%, #2F6F4E 100%);
+  }}
+  .masthead {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #E5DDD0;
+    margin-bottom: 16px;
+  }}
+  .eyebrow {{
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: #B45309;
+    text-transform: uppercase;
+  }}
+  .mast-right {{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }}
+  .date-txt {{
+    font-size: 10.5px;
+    color: #7B7265;
+    font-variant-numeric: tabular-nums;
+  }}
+  .seal {{
+    font-family: Georgia, serif;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #B45309;
+    border: 1.5px solid #B45309;
+    border-radius: 5px;
+    padding: 1px 6px;
+    line-height: 1.3;
+  }}
+  .identity {{
+    margin-bottom: 16px;
+  }}
+  .learner-name {{
+    font-size: 23px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    margin: 0 0 6px;
+    color: #1E1A16;
+  }}
+  .level-pill {{
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    color: #5B5247;
+    background: #EFE9DC;
+    border-radius: 99px;
+    padding: 3px 11px;
+  }}
+  .kpi-grid {{
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 13px;
+  }}
+  .kpi {{
+    background: #F3EDE1;
+    border: 1px solid #E5DDD0;
+    border-radius: 10px;
+    padding: 10px 11px;
+  }}
+  .kpi-k {{
+    font-size: 9.5px;
+    font-weight: 600;
+    color: #7B7265;
+    margin-bottom: 4px;
+    letter-spacing: 0.03em;
+  }}
+  .kpi-v {{
+    font-family: Georgia, "PingFang SC", serif;
+    font-size: 19px;
+    font-weight: 700;
+    color: #1E1A16;
+    line-height: 1.15;
+    margin-bottom: 4px;
+  }}
+  .kpi-v.sage-txt {{ color: #235C3E; }}
+  .kpi-sub {{
+    font-size: 9.5px;
+    color: #6B6257;
+  }}
+  .kpi-badge {{
+    display: inline-block;
+    font-size: 9px;
+    font-weight: 600;
+    border-radius: 4px;
+    padding: 1px 5px;
+  }}
+  .kpi-badge.sage {{ background: #E4F1E8; color: #235C3E; }}
+  .kpi-badge.amber {{ background: #FBF0D9; color: #9A4A0B; }}
+  .gauge-wrap {{
+    margin-bottom: 16px;
+  }}
+  .gauge-labels {{
+    display: flex;
+    justify-content: space-between;
+    font-size: 9px;
+    color: #8A7F70;
+    margin-bottom: 4px;
+  }}
+  .gauge-labels .sweet-lbl {{
+    color: #235C3E;
+    font-weight: 600;
+  }}
+  .gauge-bar {{
+    position: relative;
+    height: 8px;
+    background: #EAE2D3;
+    border-radius: 99px;
+  }}
+  .gauge-zone {{
+    position: absolute;
+    left: 75%;
+    width: 17%;
+    top: 0;
+    bottom: 0;
+    border-radius: 3px;
+    background: rgba(47, 111, 78, 0.36);
+  }}
+  .gauge-marker {{
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 5px;
+    border-radius: 3px;
+    background: #B45309;
+    transform: translateX(-2.5px);
+    box-shadow: 0 0 0 1.5px #FAF7F0;
+  }}
+  .takeaway-box {{
+    background: #F5EFE3;
+    border-left: 3.5px solid #B45309;
+    border-radius: 0 10px 10px 0;
+    padding: 12px 15px;
+    margin-bottom: 16px;
+  }}
+  .takeaway-kicker {{
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #B45309;
+    margin-bottom: 5px;
+  }}
+  .takeaway-title {{
+    font-family: Georgia, "Songti SC", serif;
+    font-style: italic;
+    font-weight: 700;
+    font-size: 14.5px;
+    line-height: 1.32;
+    color: #1E1A16;
+    margin: 0 0 6px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }}
+  .takeaway-body {{
+    font-size: 11.8px;
+    line-height: 1.58;
+    color: #4F473E;
+    margin: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }}
+  .delta-section {{
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }}
+  .delta-row {{
+    display: grid;
+    grid-template-columns: 74px 1fr;
+    align-items: start;
+    gap: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px dashed #E5DDD0;
+  }}
+  .delta-row:last-child {{ border-bottom: none; }}
+  .delta-label {{
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #7B7265;
+    padding-top: 4px;
+  }}
+  .delta-pills {{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }}
+  .pill {{
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 3px 10px;
+    border-radius: 99px;
+    line-height: 1.35;
+  }}
+  .dot {{
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    display: inline-block;
+  }}
+  .pill-sage {{ background: #E4F1E8; color: #235C3E; }}
+  .pill-sage .dot {{ background: #2F6F4E; }}
+  .pill-stone {{ background: #EFE9DC; color: #2F2A24; }}
+  .pill-stone .dot {{ background: #8A7D6B; }}
+  .pill-amber {{ background: #FBF0D9; color: #9A4A0B; }}
+  .pill-amber .dot {{ background: #B45309; }}
+  .footer {{
+    margin-top: auto;
+    padding-top: 11px;
+    border-top: 1px solid #E5DDD0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 9.5px;
+    color: #7B7265;
+    letter-spacing: 0.02em;
+  }}
+  .dl-bar {{
+    max-width: 540px;
+    margin: 12px auto 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12px;
+    color: #5B5247;
+  }}
+  .dl-bar button {{
+    background: #B45309;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 7px 14px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }}
+  @media print {{ .dl-bar {{ display: none !important; }} }}
+</style>
+</head>
+<body>
+  <div class="frame">
+    <div class="card">
+      <div class="masthead">
+        <span class="eyebrow">Comprehensible Input · 阅读档案卡</span>
+        <div class="mast-right">
+          <span class="date-txt">{html.escape(date_display)}</span>
+          <span class="seal">i+1</span>
+        </div>
+      </div>
+
+      <div class="identity">
+        <h1 class="learner-name">{html.escape(name)}</h1>
+        <span class="level-pill">{html.escape(identity_tag)}</span>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-k">累计阅读</div>
+          <div class="kpi-v">{int(total_readings)} 篇</div>
+          <div class="kpi-sub">{int(total_words):,} 词</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-k">本次覆盖率</div>
+          <div class="kpi-v sage-txt">{cov_num:.1f}%</div>
+          <div><span class="{cov_sub_cls}">{html.escape(cov_sub)}</span></div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-k">词汇标定</div>
+          <div class="kpi-v">{f'~{int(vocab_size):,}' if vocab_size else html.escape(level)}</div>
+          <div class="kpi-sub">熟 {int(stats.get('known_count', len(graduated)))} · 卡 {int(stats.get('stumbled_active_count', len(stumbled)))}</div>
+        </div>
+      </div>
+
+      <div class="gauge-wrap">
+        <div class="gauge-labels">
+          <span>80%</span><span>90%</span><span class="sweet-lbl">95%–98.4% 甜点区</span><span>100%</span>
+        </div>
+        <div class="gauge-bar">
+          <div class="gauge-zone"></div>
+          <div class="gauge-marker" style="left:{bar_pct:.1f}%"></div>
+        </div>
+      </div>
+
+      <div class="takeaway-box">
+        <div class="takeaway-kicker">本次收获 · TAKEAWAY</div>
+        <div class="takeaway-title">{html.escape(session["title"])}</div>
+        <p class="takeaway-body">{html.escape(takeaway)}</p>
+      </div>
+
+      <div class="delta-section">
+        {delta_html}
+      </div>
+
+      <div class="footer">
+        <span>Comprehensible Input + Bionic Reading</span>
+        <span>95%–98% i+1 Sweet Spot</span>
+      </div>
+    </div>
+  </div>
+  {dl_bar_html}
+</body>
+</html>
+"""
+
+
+def export_card_png(card_html: str, out_png: Path, fallback_html: str) -> Dict[str, Any]:
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    browser = find_chromium()
+    if not browser:
+        fallback_path = out_png.with_suffix(".card.html")
+        fallback_path.write_text(fallback_html, encoding="utf-8")
+        return {
+            "fallback": True,
+            "path": str(fallback_path),
+            "note": "No headless Chrome/Chromium/Edge found; open this HTML card in any browser to view or print/save.",
+        }
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp_html = Path(tmpdir) / "card.html"
+        tmp_html.write_text(card_html, encoding="utf-8")
+        cmd = [
+            browser,
+            "--headless=new",
+            "--disable-gpu",
+            "--window-size=540,720",
+            "--force-device-scale-factor=2",
+            "--hide-scrollbars",
+            f"--screenshot={out_png}",
+            tmp_html.resolve().as_uri(),
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        if res.returncode != 0 or not out_png.exists() or out_png.stat().st_size < 10000:
+            raise RuntimeError(f"Headless card PNG export failed: rc={res.returncode} stderr={res.stderr}")
+    with out_png.open("rb") as f:
+        head = f.read(8)
+    if head != b"\x89PNG\r\n\x1a\n":
+        raise RuntimeError(f"Generated card file is not a valid PNG: header={head!r}")
+    return {
+        "fallback": False,
+        "path": str(out_png),
+        "width_hint": 1080,
+        "height_hint": 1440,
+        "size_bytes": out_png.stat().st_size,
+    }
+
+
 def export_pdf(print_html: str, out_pdf: Path) -> Dict[str, Any]:
     out_pdf.parent.mkdir(parents=True, exist_ok=True)
     browser = find_chromium()
@@ -1753,8 +2413,10 @@ def main() -> int:
     src = parser.add_mutually_exclusive_group(required=True)
     src.add_argument("--input", help="Path to structured session JSON")
     src.add_argument("--text-file", help="Path to plain English text file (quick bionic preview)")
+    src.add_argument("--card-only", action="store_true", help="Render Reading Profile Card PNG straight from --profile")
+    parser.add_argument("--profile", help="Profile id to enrich cumulative stats (required with --card-only)")
     parser.add_argument("--title", default="Comprehensible Input Reading")
-    parser.add_argument("--formats", default="html", help="Comma-separated: html,pdf,obsidian,chat")
+    parser.add_argument("--formats", default="html", help="Comma-separated: html,pdf,obsidian,chat,card")
     parser.add_argument("--config-dir", help="Override profile/config directory")
     parser.add_argument("--out-dir", help="Output dir for html/pdf (default: config.default_out_dir)")
     parser.add_argument("--obsidian-dir", help="Override directory for Obsidian .md output")
@@ -1770,8 +2432,51 @@ def main() -> int:
     cfg_dir = profile_mgr.get_config_dir(args.config_dir)
     cfg = profile_mgr.load_config(cfg_dir)
 
-    if args.input:
+    prof_stats: Dict[str, Any] = {}
+    prof_obj = None
+    if args.profile or (args.card_only):
+        prof_obj = profile_mgr.load_profile(cfg_dir, args.profile)
+        if args.card_only and prof_obj is None:
+            print(f"Error: profile {args.profile!r} not found for --card-only.", file=sys.stderr)
+            return 1
+        if prof_obj is not None:
+            prof_stats = profile_mgr.compute_stats(prof_obj)
+
+    if args.card_only:
+        latest = (prof_stats.get("recent_readings") or [{}])[0]
+        raw_data = {
+            "title": latest.get("title") or "Comprehensible Input Reading Log",
+            "date": latest.get("date") or dt.date.today().isoformat(),
+            "learner": {
+                "profile_id": prof_obj["id"],
+                "name": prof_obj.get("name", prof_obj["id"]),
+                "level": prof_obj.get("level", "B2"),
+                "exam_alias": prof_obj.get("exam_alias", ""),
+            },
+            "mode": latest.get("mode", "scaffold"),
+            "diagnosis": {
+                "word_count": latest.get("word_count", 0),
+                "known_coverage_pct": latest.get("coverage"),
+                "vocab_size": prof_stats.get("vocab_size"),
+            },
+            "paragraphs": [],
+            "glosses": [],
+            "graduated_words": prof_stats.get("recent_known", []),
+            "stumbled_words": prof_stats.get("top_stumbled", []),
+            "stats": prof_stats,
+        }
+        formats = ["card"]
+    elif args.input:
         raw_data = json.loads(Path(args.input).expanduser().read_text(encoding="utf-8"))
+        if not prof_stats:
+            pid = (raw_data.get("learner") or {}).get("profile_id")
+            if pid and cfg_dir.exists():
+                p = profile_mgr.load_profile(cfg_dir, pid)
+                if p:
+                    prof_stats = profile_mgr.compute_stats(p)
+        if prof_stats and not raw_data.get("stats"):
+            raw_data["stats"] = prof_stats
+        formats = [x.strip().lower() for x in args.formats.split(",") if x.strip()]
     else:
         txt = Path(args.text_file).expanduser().read_text(encoding="utf-8")
         raw_data = {
@@ -1780,10 +2485,11 @@ def main() -> int:
             "paragraphs": [p.strip() for p in re.split(r"\n{2,}", txt) if p.strip()],
             "glosses": [],
             "reflection": [],
+            "stats": prof_stats,
         }
+        formats = [x.strip().lower() for x in args.formats.split(",") if x.strip()]
 
     session = _normalize_session(raw_data)
-    formats = [x.strip().lower() for x in args.formats.split(",") if x.strip()]
     out_dir_raw = args.out_dir if args.out_dir is not None else cfg.get("default_out_dir", "~/Documents/Comprehensible-Input")
     out_dir = Path(out_dir_raw).expanduser()
     obs_raw = args.obsidian_dir if args.obsidian_dir is not None else (cfg.get("obsidian_dir") or out_dir_raw)
@@ -1830,6 +2536,17 @@ def main() -> int:
             path = out_dir / f"{slug}.chat.md"
             path.write_text(chat_md, encoding="utf-8")
             written["chat"] = str(path)
+        elif fmt == "card":
+            out_dir.mkdir(parents=True, exist_ok=True)
+            png_path = out_dir / f"{slug}-card.png"
+            card_html = render_card_html(session, for_screenshot=True)
+            fb_html = render_card_html(session, for_screenshot=False)
+            card_res = export_card_png(card_html, png_path, fb_html)
+            if card_res["fallback"]:
+                written["card_fallback"] = card_res
+            else:
+                written["card"] = card_res["path"]
+                written["card_info"] = card_res
         else:
             print(f"Error: unknown format {fmt!r}", file=sys.stderr)
             return 1

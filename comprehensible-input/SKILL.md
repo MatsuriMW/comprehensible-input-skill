@@ -134,16 +134,18 @@ EOF
 ```bash
 python3 "$SKILL_DIR/scripts/render.py" \
   --input <session.json> \
-  --formats <html,pdf,obsidian,chat> \
+  --profile <id> \
+  --formats <html,pdf,obsidian,chat,card> \
   --fixation <profile.bionic.fixation> \
   --saccade <profile.bionic.saccade> \
   --verify-pdf
 ```
 
 说明：
+- 传入 `--profile <id>` 会自动把累计阅读统计注入交互式 HTML 阅读器（供页底「**下载阅读档案卡 PNG**」按钮离线生成 `1080×1440` 卡片），以及 `card` 格式 PNG。
 - 输出目录与 Obsidian 路径默认自动从 `config.json` 读取（`default_out_dir`、`obsidian_dir`、`obsidian_wikilinks`）；需要临时覆盖时可传 `--out-dir` / `--obsidian-dir` / `--wikilinks`。
 - `obsidian` 输出**仅当用户选了 `obsidian`** 时才写入；输出中绝不包含 `==...==`（防误触发挖空卡插件）和随意 `#标签`。
-- `pdf` 输出带 `--verify-pdf`（macOS 下自动用 Swift `PDFKit` 验证页数与中英文文本可提取性；其他平台验证 PDF 文件头）。若本机未安装 Chrome/Chromium/Edge，脚本会自动输出 `.print.html` 并提示用户在浏览器打开后 `Cmd/Ctrl+P` 另存为 PDF。
+- `pdf` / `card` 会自动探测本机 Chrome/Chromium/Edge（找不到时分别优雅降级为 `.print.html` 与 `.card.html`）；macOS 下 `pdf` 带 `--verify-pdf` 自动用 Swift `PDFKit` 校验。
 - `chat` 单独输出（未显式传 `--out-dir`）时直接打印到 stdout，**原样贴进对话**。
 - 完成后记录本次阅读：
   ```bash
@@ -152,18 +154,33 @@ python3 "$SKILL_DIR/scripts/render.py" \
 
 ---
 
-## Step 4 — 读后微巩固 & 词汇反馈闭环
+## Step 4 — 读后 30 秒轻收获卡 + 可下载档案卡 PNG
 
-1. **轻量收尾**：只留 1–2 个理解或 1–2 句英文复述题，绝不把阅读变成刷题考试。
-2. **回收反馈与难度微调**：用户粘贴 HTML 阅读器的反馈块、或直接说出「这次认识 X、卡壳 Y」时，运行：
+> **红线：绝不在发阅读材料时附带中文全文大意剧透**。只有用户说「读完了」、写完 1–2 句复述或贴回反馈后，才生成收获卡。
+
+1. **轻量收尾**：发文章时只留 1–2 个理解或 1–2 句英文复述题，绝不把阅读变成刷题考试。
+2. **回收反馈与统计**：用户粘贴 HTML 阅读器的反馈块、或说出「这次认识 X、卡壳 Y」时，运行：
    ```bash
    python3 "$SKILL_DIR/scripts/profile_mgr.py" mark --profile <id> --known "<w1,w2>" --stumbled "<w3,w4>" --context "<来源或原句>"
+   python3 "$SKILL_DIR/scripts/profile_mgr.py" stats --profile <id> --json
    ```
    若用户顺口反馈「**整体偏难 / 偏简单**」，微调 `vocab_size`（比跳整档更顺滑）：
    ```bash
    python3 "$SKILL_DIR/scripts/profile_mgr.py" set-prefs --profile <id> --adjust-vocab -500   # 或 +500
    ```
-3. **可选制卡 / 导出 Anki**：当 `profile_mgr.py candidates --min-count 2` 出现反复卡壳的高频词时，**轻轻提一句**是否要导出复习；用户确认后，先读 [references/flashcard-bridge.md](./references/flashcard-bridge.md)（默认通用 Anki CSV，或按 `config.flashcard_adapter` 交给已安装的制卡 skill）。
+3. **输出「30 秒读后收获卡」（控制在 10 行以内）**：
+   - **内容收获**：若用户写了英文复述，先示范一句更自然地道的说法（不画红叉挑语法错），再用 1 句中文凝练本文最核心的观点/洞察。
+   - **语言增量**：`今日拿下`（尤其突出 `graduated_from_stumbled` 曾卡壳今标熟的词）· `核心词块`（挑 2–3 个高迁移搭配）· `下篇待复现`（本次卡壳词，不用硬背）。
+   - **累计进度**：直接引用 `stats` 真实数据（`累计 N 篇 · X,XXX 词 · 当前标定 ~XXXX 词`），并留无压力下一步（微调 `±500` 词 / 导 Anki / 下一篇）。
+4. **生成可下载的 3:4 阅读档案卡 PNG（`1080×1440`）**：
+   - 在临时 `session.json` 写入 `takeaway`、`graduated_words`、`key_chunks`、`stumbled_words`，运行：
+     ```bash
+     python3 "$SKILL_DIR/scripts/render.py" --input <session.json> --profile <id> --formats card --out-dir <out-dir> --slug <slug>
+     # 或直接从档案一键出卡（无需 session.json）：
+     python3 "$SKILL_DIR/scripts/render.py" --card-only --profile <id> --out-dir <out-dir> --slug <slug>
+     ```
+   - 同时提醒用户：在交互式 HTML 阅读器底部也可以随时点「**下载阅读档案卡 PNG**」离线保存。
+5. **可选制卡 / 导出 Anki**：当 `profile_mgr.py candidates --min-count 2` 出现反复卡壳的高频词时，**轻轻提一句**是否要导出复习；用户确认后，先读 [references/flashcard-bridge.md](./references/flashcard-bridge.md)（默认通用 Anki CSV，或按 `config.flashcard_adapter` 交给已安装的制卡 skill）。
 
 ---
 

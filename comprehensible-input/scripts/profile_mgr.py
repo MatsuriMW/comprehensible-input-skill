@@ -424,10 +424,13 @@ def cmd_mark(args: argparse.Namespace) -> int:
     stumbled: Dict[str, Dict[str, Any]] = prof.setdefault("stumbled_words", {})
 
     added_known = []
+    graduated = []
     for w in parse_words(args.known):
         known.add(w)
         added_known.append(w)
-        stumbled.pop(w, None)
+        if w in stumbled:
+            graduated.append(w)
+            stumbled.pop(w, None)
 
     added_stumbled = []
     for w in parse_words(args.stumbled):
@@ -452,6 +455,7 @@ def cmd_mark(args: argparse.Namespace) -> int:
                 "ok": True,
                 "id": pid,
                 "added_known": added_known,
+                "graduated_from_stumbled": graduated,
                 "added_stumbled": added_stumbled,
                 "known_total": len(prof["known_words"]),
                 "stumbled_total": len(stumbled),
@@ -553,6 +557,57 @@ def cmd_export_anki(args: argparse.Namespace) -> int:
     return 0
 
 
+def compute_stats(prof: Dict[str, Any]) -> Dict[str, Any]:
+    hist = prof.get("reading_history", []) or []
+    total_readings = len(hist)
+    total_words = sum(int(h.get("word_count", 0) or 0) for h in hist)
+    covs = [float(h["coverage"]) for h in hist if h.get("coverage") is not None]
+    avg_cov = round(sum(covs) / len(covs), 2) if covs else None
+    stumbled = prof.get("stumbled_words", {}) or {}
+    top_stumbled = sorted(
+        [{"word": w, "count": int(m.get("count", 1))} for w, m in stumbled.items()],
+        key=lambda x: (-x["count"], x["word"]),
+    )[:8]
+    known = list(prof.get("known_words", []) or [])
+    return {
+        "id": prof["id"],
+        "name": prof.get("name", prof["id"]),
+        "level": prof.get("level", "B2"),
+        "exam_alias": prof.get("exam_alias", ""),
+        "vocab_size": prof.get("vocab_size") or default_vocab_for_alias(prof.get("level", "B2")),
+        "total_readings": total_readings,
+        "total_words_read": total_words,
+        "avg_coverage": avg_cov,
+        "known_count": len(known),
+        "stumbled_active_count": len(stumbled),
+        "recent_known": known[-8:],
+        "top_stumbled": top_stumbled,
+        "recent_readings": list(reversed(hist[-3:])),
+    }
+
+
+def cmd_stats(args: argparse.Namespace) -> int:
+    cfg_dir = get_config_dir(args.config_dir)
+    pid = resolve_profile_id(cfg_dir, args.profile)
+    prof = load_profile(cfg_dir, pid)
+    if prof is None:
+        print(f"Error: profile {pid!r} does not exist.", file=sys.stderr)
+        return 1
+    st = compute_stats(prof)
+    if args.json:
+        print(json.dumps(st, ensure_ascii=False, indent=2))
+    else:
+        cov_txt = f"{st['avg_coverage']}%" if st["avg_coverage"] is not None else "—"
+        print(
+            f"{st['name']} ({st['level']} · {st['exam_alias']} · ~{st['vocab_size']} 词)\n"
+            f"累计已读：{st['total_readings']} 篇 · {st['total_words_read']:,} 词 · 平均覆盖率 {cov_txt}\n"
+            f"词汇追踪：已标熟 {st['known_count']} · 待复现卡壳 {st['stumbled_active_count']}"
+        )
+        if st["top_stumbled"]:
+            print("高频待复现：" + ", ".join(f"{x['word']}×{x['count']}" for x in st["top_stumbled"][:5]))
+    return 0
+
+
 def cmd_candidates(args: argparse.Namespace) -> int:
     cfg_dir = get_config_dir(args.config_dir)
     pid = resolve_profile_id(cfg_dir, args.profile)
@@ -647,6 +702,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_anki.add_argument("--min-count", type=int, default=2)
     p_anki.add_argument("--out", help="Output CSV path (default: stdout)")
     p_anki.set_defaults(func=cmd_export_anki)
+
+    p_stats = sub.add_parser("stats", help="Show cumulative reading progress and vocabulary stats")
+    p_stats.add_argument("--profile")
+    p_stats.add_argument("--json", action="store_true")
+    p_stats.set_defaults(func=cmd_stats)
 
     p_cand = sub.add_parser("candidates", help="List recurring stumbled words for flashcard review")
     p_cand.add_argument("--profile")

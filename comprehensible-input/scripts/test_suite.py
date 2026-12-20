@@ -111,18 +111,26 @@ class TestProfileManager(unittest.TestCase):
             run("switch", "--profile", "stu-a")
             self.assertEqual(json.loads(run("list", "--json"))["active_profile"], "stu-a")
 
-            # Mark words & recycle candidates
+            # Mark words & recycle candidates + graduated_from_stumbled
             run("mark", "--profile", "self", "--stumbled", "ubiquitous,nuanced", "--context", "ctx1")
             run("mark", "--profile", "self", "--stumbled", "ubiquitous", "--context", "ctx2")
-            run("mark", "--profile", "self", "--known", "nuanced")
+            mk_res = json.loads(run("mark", "--profile", "self", "--known", "nuanced"))
+            self.assertEqual(mk_res["graduated_from_stumbled"], ["nuanced"])
             cands = json.loads(run("candidates", "--profile", "self", "--min-count", "2"))
             self.assertEqual([c["word"] for c in cands["candidates"]], ["ubiquitous"])
             self.assertEqual(cands["candidates"][0]["count"], 2)
 
-            # Log reading
+            # Log reading + stats command
             run("log-reading", "--profile", "self", "--title", "Demo", "--word-count", "300", "--coverage", "96.5", "--mode", "scaffold")
             prof2 = json.loads(run("get", "--profile", "self", "--json"))["profile"]
             self.assertEqual(len(prof2["reading_history"]), 1)
+            st = json.loads(run("stats", "--profile", "self", "--json"))
+            self.assertEqual(st["total_readings"], 1)
+            self.assertEqual(st["total_words_read"], 300)
+            self.assertEqual(st["avg_coverage"], 96.5)
+            self.assertEqual(st["known_count"], 1)
+            self.assertEqual(st["stumbled_active_count"], 1)
+            self.assertEqual(st["top_stumbled"][0]["word"], "ubiquitous")
 
             # Config persistence
             cfg = json.loads(
@@ -307,6 +315,53 @@ class TestRenderAllFormats(unittest.TestCase):
             self.assertIn("sel-fixation", html_txt)
             self.assertIn("sel-saccade", html_txt)
             self.assertIn("btn-copy-fb", html_txt)
+            self.assertIn("btn-dl-card", html_txt)
+            self.assertIn("downloadProfileCardPNG", html_txt)
+
+            # Card PNG + fallback + --card-only checks
+            card_res = subprocess.run(
+                [
+                    sys.executable, str(SCRIPTS_DIR / "render.py"),
+                    "--input", str(inp),
+                    "--config-dir", str(iso_cfg),
+                    "--formats", "card",
+                    "--out-dir", str(out_dir),
+                    "--slug", "demo",
+                ],
+                capture_output=True, text=True, timeout=60,
+            )
+            self.assertEqual(card_res.returncode, 0, card_res.stderr)
+            card_out = Path(json.loads(card_res.stdout)["outputs"]["card"])
+            self.assertTrue(card_out.exists() and card_out.stat().st_size > 10000)
+            self.assertEqual(card_out.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
+
+            card_fb = subprocess.run(
+                [
+                    sys.executable, str(SCRIPTS_DIR / "render.py"),
+                    "--input", str(inp),
+                    "--config-dir", str(iso_cfg),
+                    "--formats", "card",
+                    "--out-dir", str(out_dir),
+                    "--slug", "demo-fb-card",
+                ],
+                capture_output=True, text=True, timeout=30, env=dict(os.environ, CI_CHROME_BIN="none"),
+            )
+            self.assertEqual(card_fb.returncode, 0, card_fb.stderr)
+            fb_card_info = json.loads(card_fb.stdout)["outputs"]["card_fallback"]
+            self.assertTrue(fb_card_info["fallback"])
+            self.assertTrue(Path(fb_card_info["path"]).exists())
+
+            # --card-only directly from profile
+            co_cfg = tpath / "co_cfg"
+            subprocess.run([sys.executable, str(SCRIPTS_DIR / "profile_mgr.py"), "--config-dir", str(co_cfg), "init", "--profile", "p1", "--name", "Tester", "--vocab-size", "4500", "--activate"], check=True, capture_output=True)
+            subprocess.run([sys.executable, str(SCRIPTS_DIR / "profile_mgr.py"), "--config-dir", str(co_cfg), "log-reading", "--profile", "p1", "--title", "Sample", "--word-count", "320", "--coverage", "97.1", "--mode", "adapt"], check=True, capture_output=True)
+            co_res = subprocess.run(
+                [sys.executable, str(SCRIPTS_DIR / "render.py"), "--card-only", "--profile", "p1", "--config-dir", str(co_cfg), "--out-dir", str(out_dir), "--slug", "co"],
+                capture_output=True, text=True, timeout=60,
+            )
+            self.assertEqual(co_res.returncode, 0, co_res.stderr)
+            co_png = Path(json.loads(co_res.stdout)["outputs"]["card"])
+            self.assertEqual(co_png.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
 
             # Obsidian checks: zero ==cloze==, zero #tags, no default hardcoded wikilinks
             obs_txt = Path(outputs["obsidian"]).read_text(encoding="utf-8")

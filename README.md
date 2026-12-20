@@ -26,12 +26,13 @@
 
 </details>
 
-**可打印 A4 PDF 讲义成品**（Chrome/Chromium/Edge 无头导出，407 词 + 10 张双栏英英优先词块卡 + 读后手写栏刚好铺满 2 页，绿色 `复现` 徽章自动标记历史卡壳词）：
+**可打印 A4 PDF 讲义 & 3:4 阅读档案卡 PNG**（左/中：Chrome/Chromium/Edge 无头导出 2 页 A4 讲义；右：读完后自动生成的 `1080×1440` 暖纸编辑风阅读档案卡 PNG，支持在 CLI 或交互式 HTML 阅读器底部一键离线下载）：
 
 <table>
   <tr>
     <td><img src="docs/pdf-page1.png" alt="PDF 第 1 页：仿生阅读正文与角标" width="100%"></td>
     <td><img src="docs/pdf-page2.png" alt="PDF 第 2 页：双栏词块表与读后微巩固书写栏" width="100%"></td>
+    <td><img src="docs/profile-card.png" alt="3:4 阅读档案卡 PNG 预览（1080×1440）" width="100%"></td>
   </tr>
 </table>
 
@@ -81,7 +82,10 @@
    - **可打印 A4 PDF 讲义**：自动探测 macOS / Windows / Linux 的 Chrome / Chromium / Edge 无头导出；找不到浏览器时自动降级输出 `.print.html`（`Cmd/Ctrl+P` 存 PDF）；macOS 下支持 Swift `PDFKit` 自动校验中英文可提取性。
    - **Obsidian Markdown**：用 `<b>` 与 `<u><sup>n</sup>` 排版，**零 `==...==`**（不误触挖空卡插件）、**零随意 `#标签`**，词块表与微巩固默认折叠在 callout 中。
    - **对话内直出 Markdown**：标点严格留在 `**...**` 外侧，适合短文快速开读。
-4. **轻量巩固与生词闭环（`scripts/profile_mgr.py`）**：每次读完只留 1–2 个轻量复述题；回收已知词/卡壳词，后续阅读优先自然复现历史卡壳词；支持一键导出标准 **Anki CSV**（`export-anki`），也可在个人配置里挂接本地笔记库制卡工具。
+4. **读后 30 秒轻收获卡 & 可下载 PNG 档案卡（`scripts/profile_mgr.py stats` + `render.py --formats card`）**：
+   - **绝不读前中文剧透**；只有读完或回答复述后，才生成不超过 10 行的轻收获卡（地道化润色 + 1 句洞察 + `今日拿下` / `核心词块` / `下篇待复现` + 累计进度）。
+   - 同时支持导出 **`1080×1440` 暖纸编辑风 PNG 阅读档案卡**（CLI `--formats card` / `--card-only --profile <id>`，以及 HTML 阅读器底部的一键离线 Canvas 下载按钮）。
+   - 后续阅读优先自然复现历史卡壳词；支持一键导出标准 **Anki CSV**（`export-anki`），也可在个人配置里挂接本地笔记库制卡工具。
 5. **无 Shell 自动降级**：若把 `SKILL.md` 放进无法执行 Python 的宿主环境，会自动退化为纯对话版流程，不报错卡死。
 
 ---
@@ -198,7 +202,8 @@ comprehensible-input-skill/
 ├── docs/                       # README 真实渲染预览图
 │   ├── html-reader.png
 │   ├── pdf-page1.png
-│   └── pdf-page2.png
+│   ├── pdf-page2.png
+│   └── profile-card.png
 └── comprehensible-input/       # Agent Skill 本体
     ├── SKILL.md
     ├── README.md
