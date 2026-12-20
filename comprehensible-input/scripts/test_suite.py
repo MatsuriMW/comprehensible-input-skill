@@ -140,6 +140,18 @@ class TestProfileManager(unittest.TestCase):
             self.assertEqual(cfg["obsidian_wikilinks"], ["English", "CI"])
             self.assertEqual(cfg["flashcard_adapter"], "generic")
 
+            # Init by vocab_size alone + relative adjust-vocab
+            run("init", "--profile", "by-vocab", "--name", "按词汇量", "--role", "self", "--vocab-size", "5000")
+            pv = json.loads(run("get", "--profile", "by-vocab", "--json"))["profile"]
+            self.assertEqual(pv["level"], "B2")
+            self.assertEqual(pv["vocab_size"], 5000)
+            adj = json.loads(run("set-prefs", "--profile", "by-vocab", "--adjust-vocab", "-500"))
+            self.assertEqual(adj["vocab_size"], 4500)
+            self.assertEqual(adj["level"], "B2")
+            adj2 = json.loads(run("set-prefs", "--profile", "by-vocab", "--adjust-vocab", "-1000"))
+            self.assertEqual(adj2["vocab_size"], 3500)
+            self.assertEqual(adj2["level"], "B1")
+
             # Universal Anki CSV export
             csv_path = Path(tmp) / "anki.csv"
             exp = json.loads(run("export-anki", "--profile", "self", "--min-count", "2", "--out", str(csv_path)))
@@ -191,6 +203,30 @@ class TestAnalyze(unittest.TestCase):
         )
         self.assertGreater(r1["known_coverage_pct"], r0["known_coverage_pct"])
         self.assertEqual(r1["recycled_stumbled_words"][0]["word"], "compelling")
+
+    def test_continuous_vocab_size_and_cet_split(self):
+        # Exact anchor match & strict monotonicity
+        expected = {800: 4.85, 1800: 4.35, 3500: 3.95, 4500: 3.76, 6000: 3.55, 6500: 3.50, 10000: 3.15, 16000: 2.75}
+        for v, z in expected.items():
+            self.assertEqual(profile_mgr.vocab_size_to_zipf(v), z)
+        prev = 99.0
+        for v in range(500, 25001, 500):
+            cur = profile_mgr.vocab_size_to_zipf(v)
+            self.assertLessEqual(cur, prev)
+            prev = cur
+
+        # CET-4 vs CET-6 distinct cutoffs
+        r4 = analyze.analyze_text(SAMPLE_HARD, level="四级", freq_map=self.freq)
+        r6 = analyze.analyze_text(SAMPLE_HARD, level="六级", freq_map=self.freq)
+        self.assertEqual(r4["zipf_cutoff"], 3.76)
+        self.assertEqual(r6["zipf_cutoff"], 3.50)
+        self.assertLess(r4["known_coverage_pct"], r6["known_coverage_pct"])
+
+        # Continuous vocab_size comparison
+        lv_lo = analyze.analyze_text(SAMPLE_HARD, level="B1", vocab_size=3500, freq_map=self.freq)
+        lv_hi = analyze.analyze_text(SAMPLE_HARD, level="B2", vocab_size=7500, freq_map=self.freq)
+        self.assertEqual(lv_lo["cutoff_source"], "vocab_size")
+        self.assertLess(lv_lo["known_coverage_pct"], lv_hi["known_coverage_pct"])
 
 
 class TestRenderAllFormats(unittest.TestCase):

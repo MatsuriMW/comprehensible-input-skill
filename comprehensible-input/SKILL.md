@@ -20,10 +20,16 @@ description: Assist Krashen Comprehensible Input (i+1) English reading paired wi
    # 多学习者列表：
    python3 "$SKILL_DIR/scripts/profile_mgr.py" list --json
    ```
-   - 若返回 `"exists": false`：只问 **2 个问题**建档——**① 谁读（自己自学 / 学生姓名）？② 当前大致等级（如 A2/中考、B1/高考、B2/四六级或雅思6.5、C1/托福或外刊）？**
-   - 建档：
+   - 若返回 `"exists": false`：只问 **2 个问题**建档：
+     - **① 谁读 & 当前阅读水平**（三选一，哪种方便给哪种）：
+       - 报考试 / CEFR（如中考、高考、四级、六级、雅思 6.5、B2）
+       - 直接报测过的阅读词汇量（如 `4500` 词 / `7000` 词，脚本会连续插值更准）
+       - 拿不准就回「**测一下**」——发 [references/level-guide.md](./references/level-guide.md) 里的 **10 个阶梯词**，30 秒按秒懂个数定初始词汇量
+   - 建档（`--level` 与 `--vocab-size` 可任选其一，或同时提供）：
      ```bash
      python3 "$SKILL_DIR/scripts/profile_mgr.py" init --profile <id> --name "<名称>" --role <self|student> --level "<等级或中文别名>" --activate
+     # 或按词汇量连续定标：
+     python3 "$SKILL_DIR/scripts/profile_mgr.py" init --profile <id> --name "<名称>" --role <self|student> --vocab-size <n> --activate
      ```
 2. **输出形态偏好（必须区分短文与长文）**：
    - 先由 Step 1 得出 `length_class`：`short`（`<= 400` 词）或 `long`（`> 400` 词）；若用户要求生成指定字数的短文，按目标字数预判。
@@ -149,9 +155,13 @@ python3 "$SKILL_DIR/scripts/render.py" \
 ## Step 4 — 读后微巩固 & 词汇反馈闭环
 
 1. **轻量收尾**：只留 1–2 个理解或 1–2 句英文复述题，绝不把阅读变成刷题考试。
-2. **回收反馈**：用户粘贴 HTML 阅读器的反馈块、或直接说出「这次认识 X、卡壳 Y」时，运行：
+2. **回收反馈与难度微调**：用户粘贴 HTML 阅读器的反馈块、或直接说出「这次认识 X、卡壳 Y」时，运行：
    ```bash
    python3 "$SKILL_DIR/scripts/profile_mgr.py" mark --profile <id> --known "<w1,w2>" --stumbled "<w3,w4>" --context "<来源或原句>"
+   ```
+   若用户顺口反馈「**整体偏难 / 偏简单**」，微调 `vocab_size`（比跳整档更顺滑）：
+   ```bash
+   python3 "$SKILL_DIR/scripts/profile_mgr.py" set-prefs --profile <id> --adjust-vocab -500   # 或 +500
    ```
 3. **可选制卡 / 导出 Anki**：当 `profile_mgr.py candidates --min-count 2` 出现反复卡壳的高频词时，**轻轻提一句**是否要导出复习；用户确认后，先读 [references/flashcard-bridge.md](./references/flashcard-bridge.md)（默认通用 Anki CSV，或按 `config.flashcard_adapter` 交给已安装的制卡 skill）。
 

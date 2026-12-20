@@ -118,6 +118,71 @@ def load_config(cfg_dir: Path) -> Dict[str, Any]:
     return cfg
 
 
+VOCAB_ZIPF_ANCHORS: List[Tuple[int, float]] = [
+    (500, 5.05),
+    (800, 4.85),    # A1
+    (1800, 4.35),   # A2 / 中考
+    (3500, 3.95),   # B1 / 高考
+    (4500, 3.76),   # CET-4 / 四级
+    (6000, 3.55),   # B2 / IELTS 6.0
+    (6500, 3.50),   # CET-6 / 六级 / IELTS 6.5
+    (10000, 3.15),  # C1 / TOEFL / IELTS 7-7.5
+    (16000, 2.75),  # C2 / GRE
+    (25000, 2.40),
+]
+
+ALIAS_DEFAULT_VOCAB: Dict[str, int] = {
+    "a1": 800, "小学": 800, "入门": 800,
+    "a2": 1800, "初中": 1800, "中考": 1800, "ket": 1800,
+    "b1": 3500, "高中": 3500, "高考": 3500, "pet": 3500, "四级门槛": 3500,
+    "cet4": 4500, "cet-4": 4500, "四级": 4500,
+    "b2": 6000, "fce": 6000, "ielts6": 6000, "雅思6": 6000,
+    "cet6": 6500, "cet-6": 6500, "六级": 6500, "ielts6.5": 6500, "雅思6.5": 6500,
+    "c1": 10000, "ielts7": 10000, "ielts7.5": 10000, "雅思7": 10000, "雅思7.5": 10000,
+    "toefl": 10000, "托福": 10000, "cae": 10000, "外刊": 10000,
+    "c2": 16000, "gre": 16000, "ielts8": 16000, "雅思8": 16000, "cpe": 16000, "原版深度": 16000,
+}
+
+
+def clamp_vocab_size(vocab_size: int) -> int:
+    return max(500, min(25000, int(vocab_size)))
+
+
+def vocab_size_to_zipf(vocab_size: int) -> float:
+    """Piecewise linear interpolation from estimated reading vocabulary size to Zipf cutoff."""
+    v = clamp_vocab_size(vocab_size)
+    for i in range(len(VOCAB_ZIPF_ANCHORS) - 1):
+        v0, z0 = VOCAB_ZIPF_ANCHORS[i]
+        v1, z1 = VOCAB_ZIPF_ANCHORS[i + 1]
+        if v0 <= v <= v1:
+            t = (v - v0) / (v1 - v0)
+            return round(z0 + t * (z1 - z0), 2)
+    return VOCAB_ZIPF_ANCHORS[-1][1]
+
+
+def vocab_size_to_cefr(vocab_size: int) -> str:
+    v = clamp_vocab_size(vocab_size)
+    if v < 1300:
+        return "A1"
+    if v < 2600:
+        return "A2"
+    if v < 4200:
+        return "B1"
+    if v < 8000:
+        return "B2"
+    if v < 13000:
+        return "C1"
+    return "C2"
+
+
+def default_vocab_for_alias(raw: str) -> int:
+    key = re.sub(r"\s+", "", raw.strip().lower())
+    if key in ALIAS_DEFAULT_VOCAB:
+        return ALIAS_DEFAULT_VOCAB[key]
+    level, _ = normalize_level(raw)
+    return ALIAS_DEFAULT_VOCAB[level.lower()]
+
+
 def normalize_level(raw: str) -> Tuple[str, str]:
     key = re.sub(r"\s+", "", raw.strip().lower())
     if key in LEVEL_ALIASES:
@@ -190,6 +255,7 @@ def cmd_list(args: argparse.Namespace) -> int:
                         "name": data.get("name", data["id"]),
                         "role": data.get("role", "self"),
                         "level": data.get("level", "B2"),
+                        "vocab_size": data.get("vocab_size"),
                         "exam_alias": data.get("exam_alias", ""),
                         "output_prefs": data.get("output_prefs", {"short": None, "long": None}),
                         "active": data["id"] == active,
@@ -203,9 +269,10 @@ def cmd_list(args: argparse.Namespace) -> int:
         return 0
     for p in profiles:
         mark = "*" if p["active"] else " "
+        vtxt = f" | ~{p['vocab_size']}w" if p.get("vocab_size") else ""
         print(
             f"[{mark}] {p['id']} | {p['name']} ({p['role']}) | "
-            f"{p['level']} ({p['exam_alias']}) | prefs={p['output_prefs']}"
+            f"{p['level']} ({p['exam_alias']}){vtxt} | prefs={p['output_prefs']}"
         )
     return 0
 
@@ -222,8 +289,9 @@ def cmd_get(args: argparse.Namespace) -> int:
     if args.json:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
     else:
+        vtxt = f" | Vocab: ~{prof['vocab_size']}" if prof.get("vocab_size") else ""
         print(
-            f"{prof['id']} ({prof['name']}, {prof['role']}) | Level: {prof['level']} ({prof.get('exam_alias', '')})\n"
+            f"{prof['id']} ({prof['name']}, {prof['role']}) | Level: {prof['level']} ({prof.get('exam_alias', '')}){vtxt}\n"
             f"Short prefs (<= {prof.get('short_word_threshold', 400)}w): {prof.get('output_prefs', {}).get('short')}\n"
             f"Long prefs (> {prof.get('short_word_threshold', 400)}w): {prof.get('output_prefs', {}).get('long')}\n"
             f"Bionic: {prof.get('bionic')} | Gloss style: {prof.get('gloss_style')}\n"
@@ -234,13 +302,22 @@ def cmd_get(args: argparse.Namespace) -> int:
 
 def cmd_init(args: argparse.Namespace) -> int:
     cfg_dir = get_config_dir(args.config_dir)
-    level, alias = normalize_level(args.level)
+    if not args.level and args.vocab_size is None:
+        raise ValueError("Provide at least one of --level or --vocab-size.")
+    if args.level:
+        level, alias = normalize_level(args.level)
+        vocab_size = clamp_vocab_size(args.vocab_size) if args.vocab_size is not None else default_vocab_for_alias(args.level)
+    else:
+        vocab_size = clamp_vocab_size(args.vocab_size)
+        level = vocab_size_to_cefr(vocab_size)
+        alias = f"约 {vocab_size} 词"
     existing = load_profile(cfg_dir, args.profile)
     if existing:
         existing["name"] = args.name
         existing["role"] = args.role
         existing["level"] = level
         existing["exam_alias"] = alias
+        existing["vocab_size"] = vocab_size
         existing["short_word_threshold"] = args.short_threshold
         prof = existing
     else:
@@ -250,6 +327,7 @@ def cmd_init(args: argparse.Namespace) -> int:
             "role": args.role,
             "level": level,
             "exam_alias": alias,
+            "vocab_size": vocab_size,
             "short_word_threshold": args.short_threshold,
             "output_prefs": {"short": None, "long": None},
             "bionic": {"enabled": True, "fixation": 0.4, "saccade": 1},
@@ -304,8 +382,33 @@ def cmd_set_prefs(args: argparse.Namespace) -> int:
         bionic["saccade"] = args.saccade
     if args.gloss_style is not None:
         prof["gloss_style"] = args.gloss_style
+    if args.vocab_size is not None:
+        prof["vocab_size"] = clamp_vocab_size(args.vocab_size)
+        prof["level"] = vocab_size_to_cefr(prof["vocab_size"])
+        if str(prof.get("exam_alias", "")).startswith("约 "):
+            prof["exam_alias"] = f"约 {prof['vocab_size']} 词"
+    if args.adjust_vocab is not None:
+        base_v = int(prof.get("vocab_size") or default_vocab_for_alias(prof.get("level", "B2")))
+        prof["vocab_size"] = clamp_vocab_size(base_v + args.adjust_vocab)
+        prof["level"] = vocab_size_to_cefr(prof["vocab_size"])
+        if str(prof.get("exam_alias", "")).startswith("约 "):
+            prof["exam_alias"] = f"约 {prof['vocab_size']} 词"
     save_profile(cfg_dir, prof)
-    print(json.dumps({"ok": True, "id": pid, "output_prefs": prefs, "bionic": bionic, "gloss_style": prof["gloss_style"]}, ensure_ascii=False, indent=2))
+    print(
+        json.dumps(
+            {
+                "ok": True,
+                "id": pid,
+                "level": prof["level"],
+                "vocab_size": prof.get("vocab_size"),
+                "output_prefs": prefs,
+                "bionic": bionic,
+                "gloss_style": prof["gloss_style"],
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
     return 0
 
 
@@ -493,7 +596,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_init.add_argument("--profile", required=True)
     p_init.add_argument("--name", required=True)
     p_init.add_argument("--role", choices=("self", "student"), default="self")
-    p_init.add_argument("--level", required=True)
+    p_init.add_argument("--level", help="CEFR A1-C2 or exam alias (optional if --vocab-size is given)")
+    p_init.add_argument("--vocab-size", type=int, help="Estimated reading vocabulary size (500-25000)")
     p_init.add_argument("--short-threshold", type=int, default=400)
     p_init.add_argument("--activate", action="store_true")
     p_init.set_defaults(func=cmd_init)
@@ -509,6 +613,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_prefs.add_argument("--fixation", type=float)
     p_prefs.add_argument("--saccade", type=int, choices=(1, 2, 3))
     p_prefs.add_argument("--gloss-style", choices=VALID_GLOSS_STYLES)
+    p_prefs.add_argument("--vocab-size", type=int, help="Set exact estimated reading vocab size (500-25000)")
+    p_prefs.add_argument("--adjust-vocab", type=int, help="Nudge vocab size relatively, e.g. -500 or 800")
     p_prefs.set_defaults(func=cmd_set_prefs)
 
     p_mark = sub.add_parser("mark", help="Mark known or stumbled words")

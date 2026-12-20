@@ -262,9 +262,22 @@ def analyze_text(
     stumbled_words: Optional[Dict[str, dict]] = None,
     short_word_threshold: int = 400,
     freq_map: Optional[Dict[str, float]] = None,
+    vocab_size: Optional[int] = None,
 ) -> Dict:
-    norm_level, exam_alias = profile_mgr.normalize_level(level)
-    cutoff = CEFR_ZIPF_CUTOFF[norm_level]
+    if vocab_size is not None:
+        eff_vocab = profile_mgr.clamp_vocab_size(vocab_size)
+        cutoff = profile_mgr.vocab_size_to_zipf(eff_vocab)
+        cutoff_source = "vocab_size"
+        if level:
+            norm_level, exam_alias = profile_mgr.normalize_level(level)
+        else:
+            norm_level = profile_mgr.vocab_size_to_cefr(eff_vocab)
+            exam_alias = f"约 {eff_vocab} 词"
+    else:
+        norm_level, exam_alias = profile_mgr.normalize_level(level)
+        eff_vocab = profile_mgr.default_vocab_for_alias(level)
+        cutoff = profile_mgr.vocab_size_to_zipf(eff_vocab)
+        cutoff_source = "level_alias"
     i1_floor = cutoff - I_PLUS_1_BAND
     if freq_map is None:
         freq_map = load_freq_map()
@@ -370,6 +383,8 @@ def analyze_text(
     return {
         "level": norm_level,
         "exam_alias": exam_alias,
+        "vocab_size": eff_vocab,
+        "cutoff_source": cutoff_source,
         "zipf_cutoff": cutoff,
         "word_count": word_count,
         "sentence_count": sentence_count,
@@ -398,7 +413,7 @@ def analyze_text(
 
 def _format_human(res: Dict) -> str:
     lines = [
-        f"Level: {res['level']} ({res['exam_alias']}) | Zipf cutoff: {res['zipf_cutoff']}",
+        f"Level: {res['level']} ({res['exam_alias']}) | Est. vocab: ~{res['vocab_size']} ({res['cutoff_source']}) | Zipf cutoff: {res['zipf_cutoff']}",
         f"Length: {res['word_count']} words ({res['length_class']}, threshold {res['short_word_threshold']}) | {res['sentence_count']} sentences | ASL {res['avg_sentence_length']} | ASW {res['avg_syllables_per_word']}",
         f"Readability: FRE {res['flesch_reading_ease']} | FK Grade {res['flesch_kincaid_grade']}",
         f"Lexical Coverage: {res['known_coverage_pct']}% ({res['known_tokens']}/{res['evaluated_tokens']}) -> {res['verdict']} ({res['recommended_mode']})",
@@ -422,6 +437,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Analyze English text readability and i+1 coverage")
     parser.add_argument("--file", default="-", help="Path to text file, or '-' for stdin")
     parser.add_argument("--level", help="Target level (A1-C2 or Chinese/exam alias); overrides profile level")
+    parser.add_argument("--vocab-size", type=int, help="Estimated reading vocab size (500-25000); overrides level cutoff")
     parser.add_argument("--profile", help="Profile id to load level and known/stumbled words from")
     parser.add_argument("--config-dir", help="Override profile config dir")
     parser.add_argument("--json", action="store_true", help="Print JSON output")
@@ -435,7 +451,18 @@ def main() -> int:
     cfg_dir = profile_mgr.get_config_dir(args.config_dir)
     prof = profile_mgr.load_profile(cfg_dir, args.profile) if (args.profile or cfg_dir.exists()) else None
 
-    level = args.level or (prof["level"] if prof else "B2")
+    if args.vocab_size is not None:
+        vocab_size = args.vocab_size
+        level = args.level or profile_mgr.vocab_size_to_cefr(args.vocab_size)
+    elif args.level:
+        level = args.level
+        vocab_size = None
+    elif prof:
+        level = prof["level"]
+        vocab_size = prof.get("vocab_size")
+    else:
+        level = "B2"
+        vocab_size = None
     known = set(prof.get("known_words", [])) if prof else set()
     stumbled = prof.get("stumbled_words", {}) if prof else {}
     threshold = int(prof.get("short_word_threshold", 400)) if prof else 400
@@ -447,6 +474,7 @@ def main() -> int:
             known_words=known,
             stumbled_words=stumbled,
             short_word_threshold=threshold,
+            vocab_size=vocab_size,
         )
     except ValueError as e:
         print(f"Error: {e}", file=sys.stderr)
