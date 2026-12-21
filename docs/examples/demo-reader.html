@@ -1,0 +1,1154 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="paper" data-font="serif" data-gloss="all">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why AI Makes &#x27;Average&#x27; Work Harder to Spot — 可理解输入仿生阅读</title>
+<style>
+  :root {
+    --bg: #F2EFEA;
+    --surface: #F7F5F0;
+    --surface-soft: #EFECE6;
+    --border: #DDD8CE;
+    --ink: #2E3033;
+    --ink-soft: #5C5E62;
+    --muted: #8A8A86;
+    --accent: #9A7463;
+    --accent-bg: #F0E6E0;
+    --sage: #6E8578;
+    --sage-bg: #E6ECE8;
+    --danger: #A36B6B;
+    --danger-bg: #F3E7E7;
+    --font-size: 19px;
+    --line-height: 1.85;
+    --reading-font: "Georgia", "Songti SC", "STSong", "PingFang SC", serif;
+    --ui-font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
+  }
+  [data-theme="sepia"] {
+    --bg: #EFEAE0;
+    --surface: #F6F2E9;
+    --surface-soft: #E6E0D3;
+    --border: #D6CEBE;
+    --ink: #33302B;
+    --ink-soft: #67625A;
+    --muted: #8E877B;
+  }
+  [data-theme="night"] {
+    --bg: #1B1D21;
+    --surface: #23262B;
+    --surface-soft: #2B2F36;
+    --border: #383D45;
+    --ink: #E2E0DC;
+    --ink-soft: #A5A4A0;
+    --muted: #828380;
+    --accent: #C29F8F;
+    --accent-bg: rgba(194, 159, 143, 0.16);
+    --sage: #88A394;
+    --sage-bg: rgba(136, 163, 148, 0.14);
+    --danger: #C99595;
+    --danger-bg: rgba(201, 149, 149, 0.16);
+  }
+  [data-font="sans"] {
+    --reading-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--ui-font);
+    transition: background .2s ease, color .2s ease;
+    -webkit-font-smoothing: antialiased;
+  }
+  #progress-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 3px;
+    width: 0%;
+    background: var(--accent);
+    z-index: 100;
+    transition: width .08s linear;
+  }
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: var(--bg);
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 10px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    font-size: 13px;
+  }
+  .ctrl-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .ctrl-label {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  button, select {
+    font-family: var(--ui-font);
+    font-size: 12.5px;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 4px 9px;
+    cursor: pointer;
+    transition: border-color .15s, background .15s, color .15s;
+  }
+  button:hover, select:hover { border-color: var(--accent); }
+  button.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  input[type="range"] {
+    accent-color: var(--accent);
+    width: 78px;
+    cursor: pointer;
+  }
+  .container {
+    max-width: 740px;
+    margin: 0 auto;
+    padding: 36px 24px 88px;
+  }
+  .header-block { margin-bottom: 24px; }
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--accent);
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  h1 {
+    margin: 0 0 8px;
+    font-family: var(--reading-font);
+    font-size: 32px;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+  }
+  .subtitle {
+    margin: 0 0 10px;
+    color: var(--ink-soft);
+    font-size: 15.5px;
+  }
+  .meta-source {
+    font-size: 12.5px;
+    color: var(--muted);
+    word-break: break-all;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 18px;
+    margin-bottom: 24px;
+  }
+  summary {
+    cursor: pointer;
+    font-size: 13.5px;
+    font-weight: 600;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::before {
+    content: "▸";
+    color: var(--muted);
+    transition: transform .15s;
+  }
+  details[open] > summary::before { transform: rotate(90deg); }
+  .muted { color: var(--muted); font-weight: 400; font-size: 12.5px; }
+  .diag-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .stat {
+    background: var(--surface-soft);
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  .stat-k { font-size: 11px; color: var(--muted); }
+  .stat-v { font-size: 16px; font-weight: 700; margin-top: 2px; }
+  .sweet-bar-wrap { margin-top: 12px; }
+  .sweet-bar-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .sweet-bar {
+    position: relative;
+    height: 10px;
+    border-radius: 99px;
+    background: var(--surface-soft);
+    overflow: hidden;
+  }
+  .sweet-zone {
+    position: absolute;
+    left: 75%;  /* 95% on 80-100 scale */
+    width: 17%; /* 95%-98.4% */
+    top: 0;
+    bottom: 0;
+    background: rgba(110, 133, 120, 0.35);
+    background: color-mix(in srgb, var(--sage) 35%, transparent);
+  }
+  .sweet-marker {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    border-radius: 2px;
+    background: var(--accent);
+    transform: translateX(-2px);
+  }
+  .diag-note {
+    margin-top: 8px;
+    font-size: 12.5px;
+    color: var(--ink-soft);
+  }
+  article {
+    font-family: var(--reading-font);
+    font-size: var(--font-size);
+    line-height: var(--line-height);
+    color: var(--ink);
+  }
+  article p { margin: 0 0 1.25em; }
+  article h2 { font-size: 1.38em; margin: 1.7em 0 0.65em; line-height: 1.35; }
+  article h3 { font-size: 1.18em; margin: 1.4em 0 0.55em; }
+  article blockquote {
+    margin: 1.2em 0;
+    padding: 0.4em 1em;
+    border-left: 3px solid var(--accent);
+    color: var(--ink-soft);
+    background: var(--surface-soft);
+    border-radius: 0 8px 8px 0;
+  }
+  article pre {
+    background: var(--surface-soft);
+    padding: 12px 14px;
+    border-radius: 8px;
+    overflow-x: auto;
+    font-size: 0.8em;
+    line-height: 1.5;
+  }
+  article code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.86em;
+    background: var(--surface-soft);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  article a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+  /* Bionic hierarchy: strong prefix vs slightly softer suffix */
+  .bf { font-weight: 700; color: var(--ink); }
+  .br { font-weight: 400; color: var(--ink-soft); color: color-mix(in srgb, var(--ink) 78%, var(--bg)); }
+  body.bionic-off .bf { font-weight: 400; color: inherit; }
+  body.bionic-off .br { color: inherit; }
+  /* Non-intrusive i+1 gloss styling */
+  .gl {
+    cursor: pointer;
+    border-bottom: 1.5px dotted var(--accent);
+    padding-bottom: 1px;
+    border-radius: 2px;
+    transition: background .15s;
+  }
+  .gl:hover { background: var(--accent-bg); }
+  .gl.recycled { border-bottom-color: var(--sage); }
+  .gl.recycled::before {
+    content: "";
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--sage);
+    margin-right: 3px;
+    vertical-align: middle;
+  }
+  .gn {
+    font-family: var(--ui-font);
+    font-size: 0.6em;
+    color: var(--accent);
+    margin-left: 1px;
+    font-weight: 600;
+    vertical-align: super;
+  }
+  .gl.recycled .gn { color: var(--sage); }
+  html[data-gloss="first"] .gl.repeat { border-bottom-color: transparent; }
+  html[data-gloss="first"] .gl.repeat .gn { display: none; }
+  html[data-gloss="first"] .gl.repeat.recycled::before { display: none; }
+  html[data-gloss="hide"] .gl { border-bottom-color: transparent; }
+  html[data-gloss="hide"] .gl .gn { display: none; }
+  html[data-gloss="hide"] .gl.recycled::before { display: none; }
+  /* Stumbled / known word feedback states */
+  .is-stumbled {
+    background: var(--danger-bg) !important;
+    border-bottom: 1.5px solid var(--danger) !important;
+    border-radius: 3px;
+  }
+  .is-known {
+    border-bottom-color: transparent !important;
+    opacity: 0.96;
+  }
+  .is-known .gn { display: none; }
+  body.pick-mode .bw {
+    cursor: crosshair;
+    border-radius: 3px;
+  }
+  body.pick-mode .bw:hover { background: var(--surface-soft); }
+  /* Popover */
+  #popover {
+    position: fixed;
+    z-index: 200;
+    width: 310px;
+    max-width: calc(100vw - 24px);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+    padding: 13px 15px;
+    font-family: var(--ui-font);
+    font-size: 13.5px;
+    line-height: 1.5;
+    display: none;
+  }
+  #popover.open { display: block; }
+  .pop-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .pop-term { font-size: 16px; font-weight: 700; color: var(--ink); }
+  .pop-ipa { font-size: 12px; color: var(--muted); font-family: ui-monospace, monospace; }
+  .pop-pos {
+    display: inline-block;
+    font-size: 11px;
+    color: var(--accent);
+    background: var(--accent-bg);
+    border-radius: 4px;
+    padding: 1px 6px;
+    margin-bottom: 6px;
+  }
+  .pop-en { color: var(--ink); margin: 4px 0 6px; }
+  .pop-note { font-size: 12px; color: var(--ink-soft); margin-bottom: 8px; }
+  .pop-zh {
+    padding: 5px 8px;
+    background: var(--surface-soft);
+    border-radius: 6px;
+    color: var(--ink);
+    font-size: 13px;
+    margin-bottom: 8px;
+  }
+  .pop-zh.hidden { display: none; }
+  .pop-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pop-actions button { font-size: 12px; padding: 4px 8px; }
+  .btn-stumble.on { background: var(--danger); color: #fff; border-color: var(--danger); }
+  .btn-known.on { background: var(--sage); color: #fff; border-color: var(--sage); }
+  /* Bottom reflection & feedback */
+  .reflection-list { margin: 10px 0 12px; padding-left: 20px; font-size: 14px; color: var(--ink); }
+  .reflection-list li { margin-bottom: 6px; }
+  #notes-box {
+    width: 100%;
+    min-height: 76px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--ui-font);
+    font-size: 13.5px;
+    resize: vertical;
+  }
+  .feedback-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 13.5px;
+  }
+  .word-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip {
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: var(--surface-soft);
+  }
+  .chip.stumbled { background: var(--danger-bg); color: var(--danger); }
+  .chip.known { background: var(--sage-bg); color: var(--sage); }
+  #copy-toast { font-size: 12px; color: var(--sage); margin-left: 8px; }
+  .mobile-settings-btn { display: none; }
+  .speaking-para { background: var(--sage-bg); border-radius: 6px; padding: 2px 6px; margin-left: -6px; margin-right: -6px; }
+  .orig-body { margin-top: 12px; font-family: var(--reading-font); font-size: 0.92em; line-height: 1.72; color: var(--ink-soft); }
+  .orig-body p { margin: 0 0 0.9em; }
+  body.focus-mode .diag-card,
+  body.focus-mode .reflection-card,
+  body.focus-mode .orig-card { display: none; }
+  @media (max-width: 640px) {
+    .mobile-settings-btn { display: inline-flex; }
+    .ctrl-extra { display: none; }
+    .topbar.expanded .ctrl-extra { display: inline-flex; flex-wrap: wrap; }
+    .container { padding: 20px 14px 72px; }
+    h1 { font-size: 25px; }
+  }
+  @media print {
+    .topbar, #progress-bar, #popover, .feedback-card { display: none !important; }
+    .container { max-width: none; padding: 0; }
+    body { background: #fff; color: #000; }
+  }
+</style>
+</head>
+<body class="">
+<div id="progress-bar"></div>
+<header class="topbar" id="topbar">
+  <div class="topbar-inner">
+    <div class="ctrl-group">
+      <button id="btn-bionic" class="active">仿生 开</button>
+      <button id="btn-tts-all" title="朗读全文（离线浏览器语音）">🔊 朗读</button>
+      <button id="btn-focus" title="隐藏诊断卡片与随记栏，专注阅读">专注</button>
+      <button id="btn-mobile-settings" class="mobile-settings-btn">设置 ▾</button>
+    </div>
+    <div class="ctrl-group ctrl-extra">
+      <span class="ctrl-label">强度</span>
+      <select id="sel-fixation" aria-label="仿生强度">
+        <option value="0">0%</option>
+        <option value="0.3">30%</option>
+        <option value="0.4">40%</option>
+        <option value="0.5">50%</option>
+        <option value="0.6">60%</option>
+      </select>
+      <span class="ctrl-label">间隔</span>
+      <select id="sel-saccade" aria-label="眼跳间隔">
+        <option value="1">每词</option>
+        <option value="2">隔 1</option>
+        <option value="3">隔 2</option>
+      </select>
+    </div>
+    <div class="ctrl-group ctrl-extra">
+      <span class="ctrl-label">提示</span>
+      <select id="sel-gloss" aria-label="词块提示">
+        <option value="all">全部提示</option>
+        <option value="first">仅首次</option>
+        <option value="hide">纯净隐藏</option>
+      </select>
+      <button id="btn-default-zh" title="弹窗默认展开中文">中文默认关</button>
+      <button id="btn-pick-mode" title="开启后点击任意单词标卡壳（或按住 Alt / Option 点击）">自由点词</button>
+    </div>
+    <div class="ctrl-group ctrl-extra">
+      <select id="sel-theme" aria-label="主题">
+        <option value="paper">暖纸</option>
+        <option value="sepia">羊皮</option>
+        <option value="night">夜间</option>
+      </select>
+      <button id="btn-font">衬线</button>
+      <span class="ctrl-label">字号</span>
+      <input id="rng-size" type="range" min="15" max="26" value="19">
+      <span class="ctrl-label">行距</span>
+      <input id="rng-lh" type="range" min="1.6" max="2.2" step="0.05" value="1.85">
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <div class="header-block">
+    <div class="eyebrow">
+      <span>i+1 降维改写</span>
+      <span>·</span>
+      <span>Lin · 职场重启 (B1)</span>
+      <span>·</span>
+      <span>2026-12-21</span>
+    </div>
+    <h1>Why AI Makes &#x27;Average&#x27; Work Harder to Spot</h1>
+    <p class="subtitle">当流畅写作变得几乎零成本，真正稀缺的是辨别与判断力。</p>
+    <div class="meta-source">来源：Editorial essay adapted for adult i+1 reading (demo)</div>
+  </div>
+
+  <section class="card diag-card">
+    <details>
+      <summary>i+1 难度体检 · 已知词覆盖率 96.6% <span class="muted">（目标甜点区 95%–98%）</span></summary>
+      <div class="diag-grid">
+        <div class="stat"><div class="stat-k">学习者等级</div><div class="stat-v">B1</div></div>
+        <div class="stat"><div class="stat-k">词数</div><div class="stat-v">294</div></div>
+        <div class="stat"><div class="stat-k">句法体感</div><div class="stat-v">轻松 <span class="muted" style="font-size:11px;font-weight:400">FK 6.8</span></div></div>
+        <div class="stat"><div class="stat-k">标注词块</div><div class="stat-v">9</div></div>
+      </div>
+      <div class="sweet-bar-wrap">
+        <div class="sweet-bar-labels"><span>80%</span><span>90%</span><span style="color:var(--sage);font-weight:600">95%–98.4% 甜点区</span><span>100%</span></div>
+        <div class="sweet-bar">
+          <div class="sweet-zone"></div>
+          <div class="sweet-marker" style="left:83.0%"></div>
+        </div>
+      </div>
+      <div class="diag-note">点击带虚线词块先看英英解释；按住 Alt / Option 点击任意单词也可标记卡壳。</div>
+      
+    </details>
+  </section>
+
+  <article id="article-body">
+    <h2><span class="bw" data-w="The"><b class="bf">T</b><span class="br">he</span></span> <span class="bw" data-w="New"><b class="bf">N</b><span class="br">ew</span></span> <span class="bw" data-w="Office"><b class="bf">Off</b><span class="br">ice</span></span> <span class="gl first" data-g="1" tabindex="0" role="button"><span class="bw" data-w="Paradox"><b class="bf">Par</b><span class="br">adox</span></span><sup class="gn">1</sup></span></h2>
+<p><span class="bw" data-w="New"><b class="bf">N</b><span class="br">ew</span></span> <span class="bw" data-w="AI"><b class="bf">A</b><span class="br">I</span></span> <span class="bw" data-w="tools"><b class="bf">to</b><span class="br">ols</span></span> <span class="bw" data-w="have"><b class="bf">ha</b><span class="br">ve</span></span> <span class="bw" data-w="created"><b class="bf">cre</b><span class="br">ated</span></span> <span class="bw" data-w="a"><b class="bf">a</b><span class="br"></span></span> <span class="bw" data-w="quiet"><b class="bf">qu</b><span class="br">iet</span></span> <span class="gl repeat" data-g="1" tabindex="0" role="button"><span class="bw" data-w="paradox"><b class="bf">par</b><span class="br">adox</span></span><sup class="gn">1</sup></span> <span class="bw" data-w="in"><b class="bf">i</b><span class="br">n</span></span> <span class="bw" data-w="modern"><b class="bf">mod</b><span class="br">ern</span></span> <span class="bw" data-w="offices"><b class="bf">off</b><span class="br">ices</span></span>. <span class="bw" data-w="Writing"><b class="bf">Wri</b><span class="br">ting</span></span> <span class="bw" data-w="clean"><b class="bf">cl</b><span class="br">ean</span></span> <span class="gl first" data-g="2" tabindex="0" role="button"><span class="bw" data-w="memos"><b class="bf">me</b><span class="br">mos</span></span><sup class="gn">2</sup></span>, <span class="bw" data-w="neat"><b class="bf">ne</b><span class="br">at</span></span> <span class="bw" data-w="summaries"><b class="bf">summ</b><span class="br">aries</span></span>, <span class="bw" data-w="and"><b class="bf">a</b><span class="br">nd</span></span> <span class="bw" data-w="basic"><b class="bf">ba</b><span class="br">sic</span></span> <span class="bw" data-w="code"><b class="bf">co</b><span class="br">de</span></span> <span class="bw" data-w="now"><b class="bf">n</b><span class="br">ow</span></span> <span class="bw" data-w="takes"><b class="bf">ta</b><span class="br">kes</span></span> <span class="bw" data-w="almost"><b class="bf">alm</b><span class="br">ost</span></span> <span class="bw" data-w="no"><b class="bf">n</b><span class="br">o</span></span> <span class="bw" data-w="effort"><b class="bf">eff</b><span class="br">ort</span></span>. <span class="bw" data-w="Yet"><b class="bf">Y</b><span class="br">et</span></span> <span class="bw" data-w="learning"><b class="bf">lear</b><span class="br">ning</span></span> <span class="bw" data-w="to"><b class="bf">t</b><span class="br">o</span></span> <span class="gl first" data-g="3" tabindex="0" role="button"><span class="bw" data-w="distinguish"><b class="bf">disti</b><span class="br">nguish</span></span><sup class="gn">3</sup></span> <span class="bw" data-w="real"><b class="bf">re</b><span class="br">al</span></span> <span class="bw" data-w="thinking"><b class="bf">thin</b><span class="br">king</span></span> <span class="bw" data-w="from"><b class="bf">fr</b><span class="br">om</span></span> <span class="bw" data-w="polished"><b class="bf">poli</b><span class="br">shed</span></span> <span class="bw" data-w="noise"><b class="bf">no</b><span class="br">ise</span></span> <span class="bw" data-w="has"><b class="bf">h</b><span class="br">as</span></span> <span class="bw" data-w="become"><b class="bf">bec</b><span class="br">ome</span></span> <span class="bw" data-w="much"><b class="bf">mu</b><span class="br">ch</span></span> <span class="bw" data-w="harder"><b class="bf">har</b><span class="br">der</span></span>.</p>
+<p><span class="bw" data-w="When"><b class="bf">Wh</b><span class="br">en</span></span> <span class="bw" data-w="software"><b class="bf">soft</b><span class="br">ware</span></span> <span class="bw" data-w="creates"><b class="bf">cre</b><span class="br">ates</span></span> <span class="gl first" data-g="4" tabindex="0" role="button"><span class="bw" data-w="fluent"><b class="bf">flu</b><span class="br">ent</span></span><sup class="gn">4</sup></span> <span class="bw" data-w="paragraphs"><b class="bf">para</b><span class="br">graphs</span></span> <span class="bw" data-w="in"><b class="bf">i</b><span class="br">n</span></span> <span class="bw" data-w="seconds"><b class="bf">sec</b><span class="br">onds</span></span>, <span class="bw" data-w="weak"><b class="bf">we</b><span class="br">ak</span></span> <span class="bw" data-w="ideas"><b class="bf">id</b><span class="br">eas</span></span> <span class="bw" data-w="easily"><b class="bf">eas</b><span class="br">ily</span></span> <span class="bw" data-w="hide"><b class="bf">hi</b><span class="br">de</span></span> <span class="bw" data-w="behind"><b class="bf">beh</b><span class="br">ind</span></span> <span class="bw" data-w="confident"><b class="bf">conf</b><span class="br">ident</span></span> <span class="bw" data-w="wording"><b class="bf">wor</b><span class="br">ding</span></span>. <span class="bw" data-w="Busy"><b class="bf">Bu</b><span class="br">sy</span></span> <span class="bw" data-w="teams"><b class="bf">te</b><span class="br">ams</span></span> <span class="bw" data-w="soon"><b class="bf">so</b><span class="br">on</span></span> <span class="bw" data-w="face"><b class="bf">fa</b><span class="br">ce</span></span> <span class="bw" data-w="a"><b class="bf">a</b><span class="br"></span></span> <span class="bw" data-w="flood"><b class="bf">fl</b><span class="br">ood</span></span> <span class="bw" data-w="of"><b class="bf">o</b><span class="br">f</span></span> <span class="bw" data-w="handsome"><b class="bf">hand</b><span class="br">some</span></span> <span class="bw" data-w="reports"><b class="bf">rep</b><span class="br">orts</span></span> <span class="bw" data-w="that"><b class="bf">th</b><span class="br">at</span></span> <span class="bw" data-w="look"><b class="bf">lo</b><span class="br">ok</span></span> <span class="bw" data-w="solid"><b class="bf">so</b><span class="br">lid</span></span> <span class="bw" data-w="on"><b class="bf">o</b><span class="br">n</span></span> <span class="bw" data-w="the"><b class="bf">t</b><span class="br">he</span></span> <span class="bw" data-w="surface"><b class="bf">sur</b><span class="br">face</span></span>, <span class="bw" data-w="while"><b class="bf">wh</b><span class="br">ile</span></span> <span class="bw" data-w="resting"><b class="bf">res</b><span class="br">ting</span></span> <span class="bw" data-w="on"><b class="bf">o</b><span class="br">n</span></span> <span class="gl first" data-g="5" tabindex="0" role="button"><span class="bw" data-w="superficial"><b class="bf">super</b><span class="br">ficial</span></span><sup class="gn">5</sup></span> <span class="bw" data-w="facts"><b class="bf">fa</b><span class="br">cts</span></span> <span class="bw" data-w="underneath"><b class="bf">unde</b><span class="br">rneath</span></span>. <span class="bw" data-w="Reading"><b class="bf">Rea</b><span class="br">ding</span></span> <span class="bw" data-w="through"><b class="bf">thr</b><span class="br">ough</span></span> <span class="bw" data-w="all"><b class="bf">a</b><span class="br">ll</span></span> <span class="bw" data-w="that"><b class="bf">th</b><span class="br">at</span></span> <span class="bw" data-w="extra"><b class="bf">ex</b><span class="br">tra</span></span> <span class="bw" data-w="text"><b class="bf">te</b><span class="br">xt</span></span> <span class="bw" data-w="adds"><b class="bf">ad</b><span class="br">ds</span></span> <span class="bw" data-w="real"><b class="bf">re</b><span class="br">al</span></span> <span class="gl first" data-g="6" tabindex="0" role="button"><span class="bw" data-w="friction"><b class="bf">fric</b><span class="br">tion</span></span><sup class="gn">6</sup></span> <span class="bw" data-w="and"><b class="bf">a</b><span class="br">nd</span></span> <span class="bw" data-w="drains"><b class="bf">dra</b><span class="br">ins</span></span> <span class="bw" data-w="attention"><b class="bf">atte</b><span class="br">ntion</span></span> <span class="bw" data-w="from"><b class="bf">fr</b><span class="br">om</span></span> <span class="bw" data-w="work"><b class="bf">wo</b><span class="br">rk</span></span> <span class="bw" data-w="that"><b class="bf">th</b><span class="br">at</span></span> <span class="bw" data-w="actually"><b class="bf">actu</b><span class="br">ally</span></span> <span class="bw" data-w="matters"><b class="bf">mat</b><span class="br">ters</span></span>.</p>
+<h2><span class="bw" data-w="Why"><b class="bf">W</b><span class="br">hy</span></span> <span class="bw" data-w="Polish"><b class="bf">Pol</b><span class="br">ish</span></span> <span class="bw" data-w="Used"><b class="bf">Us</b><span class="br">ed</span></span> <span class="bw" data-w="to"><b class="bf">t</b><span class="br">o</span></span> <span class="bw" data-w="Mean"><b class="bf">Me</b><span class="br">an</span></span> <span class="bw" data-w="Something"><b class="bf">Some</b><span class="br">thing</span></span></h2>
+<p><span class="bw" data-w="For"><b class="bf">F</b><span class="br">or</span></span> <span class="bw" data-w="years"><b class="bf">ye</b><span class="br">ars</span></span>, <span class="bw" data-w="clear"><b class="bf">cl</b><span class="br">ear</span></span> <span class="bw" data-w="writing"><b class="bf">wri</b><span class="br">ting</span></span> <span class="bw" data-w="served"><b class="bf">ser</b><span class="br">ved</span></span> <span class="bw" data-w="as"><b class="bf">a</b><span class="br">s</span></span> <span class="bw" data-w="a"><b class="bf">a</b><span class="br"></span></span> <span class="bw" data-w="fair"><b class="bf">fa</b><span class="br">ir</span></span> <span class="bw" data-w="sign"><b class="bf">si</b><span class="br">gn</span></span> <span class="bw" data-w="of"><b class="bf">o</b><span class="br">f</span></span> <span class="bw" data-w="clear"><b class="bf">cl</b><span class="br">ear</span></span> <span class="bw" data-w="thinking"><b class="bf">thin</b><span class="br">king</span></span>. <span class="bw" data-w="Putting"><b class="bf">Put</b><span class="br">ting</span></span> <span class="bw" data-w="together"><b class="bf">toge</b><span class="br">ther</span></span> <span class="bw" data-w="a"><b class="bf">a</b><span class="br"></span></span> <span class="bw" data-w="solid"><b class="bf">so</b><span class="br">lid</span></span> <span class="bw" data-w="plan"><b class="bf">pl</b><span class="br">an</span></span> <span class="bw" data-w="took"><b class="bf">to</b><span class="br">ok</span></span> <span class="bw" data-w="slow"><b class="bf">sl</b><span class="br">ow</span></span>, <span class="bw" data-w="patient"><b class="bf">pat</b><span class="br">ient</span></span> <span class="bw" data-w="work"><b class="bf">wo</b><span class="br">rk</span></span>. <span class="bw" data-w="The"><b class="bf">T</b><span class="br">he</span></span> <span class="bw" data-w="writer"><b class="bf">wri</b><span class="br">ter</span></span> <span class="bw" data-w="had"><b class="bf">h</b><span class="br">ad</span></span> <span class="bw" data-w="to"><b class="bf">t</b><span class="br">o</span></span> <span class="gl first" data-g="7" tabindex="0" role="button"><span class="bw" data-w="wrestle"><b class="bf">wre</b><span class="br">stle</span></span><sup class="gn">7</sup></span> <span class="bw" data-w="with"><b class="bf">wi</b><span class="br">th</span></span> <span class="bw" data-w="messy"><b class="bf">me</b><span class="br">ssy</span></span> <span class="bw" data-w="trade"><b class="bf">tr</b><span class="br">ade</span></span>-<span class="bw" data-w="offs"><b class="bf">of</b><span class="br">fs</span></span> <span class="bw" data-w="and"><b class="bf">a</b><span class="br">nd</span></span> <span class="bw" data-w="spot"><b class="bf">sp</b><span class="br">ot</span></span> <span class="bw" data-w="gaps"><b class="bf">ga</b><span class="br">ps</span></span> <span class="bw" data-w="before"><b class="bf">bef</b><span class="br">ore</span></span> <span class="bw" data-w="sharing"><b class="bf">sha</b><span class="br">ring</span></span> <span class="bw" data-w="a"><b class="bf">a</b><span class="br"></span></span> <span class="bw" data-w="conclusion"><b class="bf">conc</b><span class="br">lusion</span></span>.</p>
+<p><span class="bw" data-w="Today"><b class="bf">To</b><span class="br">day</span></span>, <span class="bw" data-w="AI"><b class="bf">A</b><span class="br">I</span></span> <span class="bw" data-w="separates"><b class="bf">sepa</b><span class="br">rates</span></span> <span class="bw" data-w="smooth"><b class="bf">smo</b><span class="br">oth</span></span> <span class="bw" data-w="style"><b class="bf">st</b><span class="br">yle</span></span> <span class="bw" data-w="from"><b class="bf">fr</b><span class="br">om</span></span> <span class="bw" data-w="real"><b class="bf">re</b><span class="br">al</span></span> <span class="bw" data-w="thought"><b class="bf">tho</b><span class="br">ught</span></span>. <span class="bw" data-w="A"><b class="bf">A</b><span class="br"></span></span> <span class="bw" data-w="foggy"><b class="bf">fo</b><span class="br">ggy</span></span> <span class="bw" data-w="idea"><b class="bf">id</b><span class="br">ea</span></span> <span class="bw" data-w="can"><b class="bf">c</b><span class="br">an</span></span> <span class="bw" data-w="turn"><b class="bf">tu</b><span class="br">rn</span></span> <span class="bw" data-w="into"><b class="bf">in</b><span class="br">to</span></span> <span class="bw" data-w="a"><b class="bf">a</b><span class="br"></span></span> <span class="bw" data-w="four"><b class="bf">fo</b><span class="br">ur</span></span>-<span class="bw" data-w="page"><b class="bf">pa</b><span class="br">ge</span></span> <span class="bw" data-w="brief"><b class="bf">br</b><span class="br">ief</span></span> <span class="bw" data-w="in"><b class="bf">i</b><span class="br">n</span></span> <span class="bw" data-w="ten"><b class="bf">t</b><span class="br">en</span></span> <span class="bw" data-w="seconds"><b class="bf">sec</b><span class="br">onds</span></span>. <span class="bw" data-w="That"><b class="bf">Th</b><span class="br">at</span></span> <span class="bw" data-w="speed"><b class="bf">sp</b><span class="br">eed</span></span> <span class="bw" data-w="feels"><b class="bf">fe</b><span class="br">els</span></span> <span class="bw" data-w="helpful"><b class="bf">hel</b><span class="br">pful</span></span> <span class="bw" data-w="to"><b class="bf">t</b><span class="br">o</span></span> <span class="bw" data-w="the"><b class="bf">t</b><span class="br">he</span></span> <span class="bw" data-w="sender"><b class="bf">sen</b><span class="br">der</span></span>, <span class="bw" data-w="yet"><b class="bf">y</b><span class="br">et</span></span> <span class="bw" data-w="it"><b class="bf">i</b><span class="br">t</span></span> <span class="bw" data-w="quietly"><b class="bf">qui</b><span class="br">etly</span></span> <span class="bw" data-w="shifts"><b class="bf">shi</b><span class="br">fts</span></span> <span class="bw" data-w="heavy"><b class="bf">he</b><span class="br">avy</span></span> <span class="gl first" data-g="8" tabindex="0" role="button"><span class="bw" data-w="cognitive"><b class="bf">cogn</b><span class="br">itive</span></span><sup class="gn">8</sup></span> <span class="bw" data-w="effort"><b class="bf">eff</b><span class="br">ort</span></span> <span class="bw" data-w="onto"><b class="bf">on</b><span class="br">to</span></span> <span class="bw" data-w="every"><b class="bf">ev</b><span class="br">ery</span></span> <span class="bw" data-w="reader"><b class="bf">rea</b><span class="br">der</span></span> <span class="bw" data-w="in"><b class="bf">i</b><span class="br">n</span></span> <span class="bw" data-w="the"><b class="bf">t</b><span class="br">he</span></span> <span class="bw" data-w="group"><b class="bf">gr</b><span class="br">oup</span></span> <span class="bw" data-w="chat"><b class="bf">ch</b><span class="br">at</span></span>. <span class="bw" data-w="Instead"><b class="bf">Ins</b><span class="br">tead</span></span> <span class="bw" data-w="of"><b class="bf">o</b><span class="br">f</span></span> <span class="bw" data-w="saving"><b class="bf">sav</b><span class="br">ing</span></span> <span class="bw" data-w="time"><b class="bf">ti</b><span class="br">me</span></span> <span class="bw" data-w="for"><b class="bf">f</b><span class="br">or</span></span> <span class="bw" data-w="the"><b class="bf">t</b><span class="br">he</span></span> <span class="bw" data-w="whole"><b class="bf">wh</b><span class="br">ole</span></span> <span class="bw" data-w="team"><b class="bf">te</b><span class="br">am</span></span>, <span class="bw" data-w="careless"><b class="bf">care</b><span class="br">less</span></span> <span class="bw" data-w="drafts"><b class="bf">dra</b><span class="br">fts</span></span> <span class="bw" data-w="create"><b class="bf">cre</b><span class="br">ate</span></span> <span class="bw" data-w="hidden"><b class="bf">hid</b><span class="br">den</span></span> <span class="bw" data-w="delays"><b class="bf">del</b><span class="br">ays</span></span> <span class="bw" data-w="across"><b class="bf">acr</b><span class="br">oss</span></span> <span class="bw" data-w="the"><b class="bf">t</b><span class="br">he</span></span> <span class="bw" data-w="company"><b class="bf">com</b><span class="br">pany</span></span>.</p>
+<h2><span class="bw" data-w="What"><b class="bf">Wh</b><span class="br">at</span></span> <span class="bw" data-w="Makes"><b class="bf">Ma</b><span class="br">kes</span></span> <span class="bw" data-w="You"><b class="bf">Y</b><span class="br">ou</span></span> <span class="bw" data-w="Valuable"><b class="bf">Valu</b><span class="br">able</span></span> <span class="bw" data-w="Now"><b class="bf">N</b><span class="br">ow</span></span></h2>
+<p><span class="bw" data-w="Because"><b class="bf">Bec</b><span class="br">ause</span></span> <span class="bw" data-w="drafting"><b class="bf">draf</b><span class="br">ting</span></span> <span class="bw" data-w="is"><b class="bf">i</b><span class="br">s</span></span> <span class="bw" data-w="now"><b class="bf">n</b><span class="br">ow</span></span> <span class="bw" data-w="cheap"><b class="bf">ch</b><span class="br">eap</span></span>, <span class="bw" data-w="the"><b class="bf">t</b><span class="br">he</span></span> <span class="bw" data-w="most"><b class="bf">mo</b><span class="br">st</span></span> <span class="bw" data-w="useful"><b class="bf">use</b><span class="br">ful</span></span> <span class="bw" data-w="skill"><b class="bf">sk</b><span class="br">ill</span></span> <span class="bw" data-w="at"><b class="bf">a</b><span class="br">t</span></span> <span class="bw" data-w="work"><b class="bf">wo</b><span class="br">rk</span></span> <span class="bw" data-w="is"><b class="bf">i</b><span class="br">s</span></span> <span class="bw" data-w="changing"><b class="bf">chan</b><span class="br">ging</span></span> <span class="bw" data-w="fast"><b class="bf">fa</b><span class="br">st</span></span>. <span class="bw" data-w="Typing"><b class="bf">Typ</b><span class="br">ing</span></span> <span class="bw" data-w="speed"><b class="bf">sp</b><span class="br">eed</span></span> <span class="bw" data-w="matters"><b class="bf">mat</b><span class="br">ters</span></span> <span class="bw" data-w="far"><b class="bf">f</b><span class="br">ar</span></span> <span class="bw" data-w="less"><b class="bf">le</b><span class="br">ss</span></span> <span class="bw" data-w="than"><b class="bf">th</b><span class="br">an</span></span> <span class="bw" data-w="calm"><b class="bf">ca</b><span class="br">lm</span></span> <span class="bw" data-w="judgment"><b class="bf">judg</b><span class="br">ment</span></span>. <span class="bw" data-w="Strong"><b class="bf">Str</b><span class="br">ong</span></span> <span class="bw" data-w="professionals"><b class="bf">profes</b><span class="br">sionals</span></span> <span class="bw" data-w="spend"><b class="bf">sp</b><span class="br">end</span></span> <span class="bw" data-w="more"><b class="bf">mo</b><span class="br">re</span></span> <span class="bw" data-w="energy"><b class="bf">ene</b><span class="br">rgy</span></span> <span class="bw" data-w="questioning"><b class="bf">quest</b><span class="br">ioning</span></span> <span class="bw" data-w="weak"><b class="bf">we</b><span class="br">ak</span></span> <span class="bw" data-w="claims"><b class="bf">cla</b><span class="br">ims</span></span>, <span class="bw" data-w="spotting"><b class="bf">spot</b><span class="br">ting</span></span> <span class="bw" data-w="missing"><b class="bf">mis</b><span class="br">sing</span></span> <span class="gl first" data-g="9" tabindex="0" role="button"><span class="bw" data-w="constraints"><b class="bf">const</b><span class="br">raints</span></span><sup class="gn">9</sup></span>, <span class="bw" data-w="and"><b class="bf">a</b><span class="br">nd</span></span> <span class="bw" data-w="checking"><b class="bf">chec</b><span class="br">king</span></span> <span class="bw" data-w="whether"><b class="bf">whe</b><span class="br">ther</span></span> <span class="bw" data-w="a"><b class="bf">a</b><span class="br"></span></span> <span class="bw" data-w="neat"><b class="bf">ne</b><span class="br">at</span></span> <span class="bw" data-w="answer"><b class="bf">ans</b><span class="br">wer</span></span> <span class="bw" data-w="holds"><b class="bf">ho</b><span class="br">lds</span></span> <span class="bw" data-w="up"><b class="bf">u</b><span class="br">p</span></span> <span class="bw" data-w="in"><b class="bf">i</b><span class="br">n</span></span> <span class="bw" data-w="real"><b class="bf">re</b><span class="br">al</span></span> <span class="bw" data-w="life"><b class="bf">li</b><span class="br">fe</span></span>.</p>
+<p><span class="bw" data-w="Teams"><b class="bf">Te</b><span class="br">ams</span></span> <span class="bw" data-w="that"><b class="bf">th</b><span class="br">at</span></span> <span class="bw" data-w="work"><b class="bf">wo</b><span class="br">rk</span></span> <span class="bw" data-w="well"><b class="bf">we</b><span class="br">ll</span></span> <span class="bw" data-w="with"><b class="bf">wi</b><span class="br">th</span></span> <span class="bw" data-w="AI"><b class="bf">A</b><span class="br">I</span></span> <span class="bw" data-w="treat"><b class="bf">tr</b><span class="br">eat</span></span> <span class="bw" data-w="its"><b class="bf">i</b><span class="br">ts</span></span> <span class="bw" data-w="drafts"><b class="bf">dra</b><span class="br">fts</span></span> <span class="bw" data-w="as"><b class="bf">a</b><span class="br">s</span></span> <span class="bw" data-w="raw"><b class="bf">r</b><span class="br">aw</span></span> <span class="bw" data-w="material"><b class="bf">mate</b><span class="br">rial</span></span> <span class="bw" data-w="rather"><b class="bf">rat</b><span class="br">her</span></span> <span class="bw" data-w="than"><b class="bf">th</b><span class="br">an</span></span> <span class="bw" data-w="finished"><b class="bf">fini</b><span class="br">shed</span></span> <span class="bw" data-w="answers"><b class="bf">ans</b><span class="br">wers</span></span>. <span class="bw" data-w="They"><b class="bf">Th</b><span class="br">ey</span></span> <span class="bw" data-w="trim"><b class="bf">tr</b><span class="br">im</span></span> <span class="bw" data-w="empty"><b class="bf">em</b><span class="br">pty</span></span> <span class="bw" data-w="lines"><b class="bf">li</b><span class="br">nes</span></span> <span class="bw" data-w="without"><b class="bf">wit</b><span class="br">hout</span></span> <span class="bw" data-w="mercy"><b class="bf">me</b><span class="br">rcy</span></span>, <span class="bw" data-w="keep"><b class="bf">ke</b><span class="br">ep</span></span> <span class="bw" data-w="their"><b class="bf">th</b><span class="br">eir</span></span> <span class="bw" data-w="own"><b class="bf">o</b><span class="br">wn</span></span> <span class="bw" data-w="taste"><b class="bf">ta</b><span class="br">ste</span></span> <span class="bw" data-w="sharp"><b class="bf">sh</b><span class="br">arp</span></span>, <span class="bw" data-w="and"><b class="bf">a</b><span class="br">nd</span></span> <span class="bw" data-w="save"><b class="bf">sa</b><span class="br">ve</span></span> <span class="bw" data-w="human"><b class="bf">hu</b><span class="br">man</span></span> <span class="bw" data-w="focus"><b class="bf">fo</b><span class="br">cus</span></span> <span class="bw" data-w="for"><b class="bf">f</b><span class="br">or</span></span> <span class="bw" data-w="the"><b class="bf">t</b><span class="br">he</span></span> <span class="bw" data-w="tough"><b class="bf">to</b><span class="br">ugh</span></span> <span class="bw" data-w="calls"><b class="bf">ca</b><span class="br">lls</span></span> <span class="bw" data-w="no"><b class="bf">n</b><span class="br">o</span></span> <span class="bw" data-w="tool"><b class="bf">to</b><span class="br">ol</span></span> <span class="bw" data-w="can"><b class="bf">c</b><span class="br">an</span></span> <span class="bw" data-w="make"><b class="bf">ma</b><span class="br">ke</span></span> <span class="bw" data-w="for"><b class="bf">f</b><span class="br">or</span></span> <span class="bw" data-w="them"><b class="bf">th</b><span class="br">em</span></span>. <span class="bw" data-w="In"><b class="bf">I</b><span class="br">n</span></span> <span class="bw" data-w="an"><b class="bf">a</b><span class="br">n</span></span> <span class="bw" data-w="age"><b class="bf">a</b><span class="br">ge</span></span> <span class="bw" data-w="of"><b class="bf">o</b><span class="br">f</span></span> <span class="bw" data-w="endless"><b class="bf">end</b><span class="br">less</span></span> <span class="bw" data-w="text"><b class="bf">te</b><span class="br">xt</span></span>, <span class="bw" data-w="clear"><b class="bf">cl</b><span class="br">ear</span></span> <span class="bw" data-w="judgment"><b class="bf">judg</b><span class="br">ment</span></span> <span class="bw" data-w="is"><b class="bf">i</b><span class="br">s</span></span> <span class="bw" data-w="the"><b class="bf">t</b><span class="br">he</span></span> <span class="bw" data-w="real"><b class="bf">re</b><span class="br">al</span></span> <span class="bw" data-w="edge"><b class="bf">ed</b><span class="br">ge</span></span>.</p>
+  </article>
+
+  
+  <section class="card orig-card">
+    <details>
+      <summary>对照原文 <span class="muted">（建议读完后再展开核对原意）</span></summary>
+      <div class="orig-body"><p>Generative artificial intelligence has precipitated a subtle paradox across knowledge-intensive workplaces: producing syntactically immaculate memos, analytical briefs, and boilerplate code has become virtually frictionless, yet discerning genuine rigor beneath that polished veneer has grown markedly harder. When fluent prose can be synthesized instantaneously, superficial plausibility routinely masquerades as substantive insight, inundating managers and engineers alike with plausible-sounding artifacts that conceal brittle assumptions.</p><p>For decades, polished writing functioned as a reliable proxy for careful cognition. Crafting a coherent strategy document demanded sustained effort, forcing the author to wrestle with messy trade-offs before presenting a conclusion. Today, language models decouple polish from thought. A vague idea can be expanded into a four-page executive summary in ten seconds, shifting the cognitive burden from the writer to every unfortunate reader on the distribution list.</p><p>Consequently, the scarcest professional asset is no longer rapid drafting speed, but calibrated editorial judgment—the capacity to interrogate premises, identify unstated constraints, and distinguish persuasive rhetoric from verifiable truth. Teams that thrive alongside AI treat generated drafts as raw clay rather than finished monuments. They read critically, trim inflated prose mercilessly, and reserve human bandwidth for the ambiguous decisions no statistical predictor can own.</p></div>
+    </details>
+  </section>
+
+  
+        <section class="card reflection-card">
+          <details open>
+            <summary>读后随记 <span class="muted">（可选：随手记一句想法或吐槽，中英文皆可）</span></summary>
+            <ol class="reflection-list"><li>最近一次读到「写得很漂亮但没什么干货」的 AI 报告或方案时，你最先注意到哪个破绽？</li><li>如果只能保留一个判断习惯来审视 AI 生成的草稿，你会选哪条？中英文随便写一句就行。</li></ol>
+            <textarea id="notes-box" placeholder="写一句你最认同、有启发或想反驳的点（中英文皆可，自动保存在本地浏览器）..."></textarea>
+          </details>
+        </section>
+        
+
+  <section class="card feedback-card">
+    <div class="feedback-row">
+      <div><strong>本次词汇反馈：</strong>卡壳 <span id="cnt-stumbled">0</span> · 已标熟 <span id="cnt-known">0</span></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button id="btn-dl-card" class="active">下载阅读档案卡 PNG</button>
+        <button id="btn-copy-fb">复制反馈给 AI</button>
+        <span id="copy-toast"></span>
+      </div>
+    </div>
+    <div id="word-chips" class="word-chips"></div>
+    <div id="card-preview-wrap" style="display:none;margin-top:12px;text-align:center">
+      <div class="muted" style="margin-bottom:6px">手机 / 微信如未自动下载，请<strong>长按下方图片保存到相册</strong>：</div>
+      <img id="card-preview-img" alt="阅读档案卡预览" style="width:100%;max-width:340px;border-radius:10px;border:1px solid var(--border)">
+    </div>
+  </section>
+</main>
+
+<div id="popover" role="dialog" aria-modal="false">
+  <div class="pop-head">
+    <span class="pop-term" id="pop-term"></span>
+    <span class="pop-ipa" id="pop-ipa"></span>
+  </div>
+  <div id="pop-pos-wrap"></div>
+  <div class="pop-en" id="pop-en"></div>
+  <div class="pop-note" id="pop-note"></div>
+  <div class="pop-zh hidden" id="pop-zh"></div>
+  <div class="pop-actions">
+    <button id="btn-pop-speak" title="朗读该词块">🔊 朗读</button>
+    <button id="btn-pop-zh">显示中文</button>
+    <button id="btn-pop-stumble" class="btn-stumble">标记卡壳</button>
+    <button id="btn-pop-known" class="btn-known">我已认识</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const GLOSSES = [{"term": "paradox", "ipa": "/ˈpær.ə.dɒks/", "pos": "n.", "en_gloss": "a situation with two true sides that seem to fight each other", "zh_gloss": "悖论、反常现象", "tier": "i+1", "note": "常用搭配：a quiet paradox / face a paradox"}, {"term": "memos", "ipa": "/ˈmem.oʊz/", "pos": "n. (pl.)", "en_gloss": "short written notes sent inside a team or company", "zh_gloss": "备忘录、内部简报", "tier": "i+1", "note": "原形 memo；常用搭配：write clean memos"}, {"term": "distinguish", "ipa": "/dɪˈstɪŋ.ɡwɪʃ/", "pos": "v.", "en_gloss": "to clearly tell the difference between two similar things", "zh_gloss": "区分、辨别", "tier": "i+1", "note": "高频句型：distinguish A from B"}, {"term": "fluent", "ipa": "/ˈfluː.ənt/", "pos": "adj.", "en_gloss": "smooth, natural, and easy to read or speak", "zh_gloss": "流畅的", "tier": "i+1", "note": "不仅形容口语，也常形容文章：fluent paragraphs"}, {"term": "superficial", "ipa": "/ˌsuː.pərˈfɪʃ.əl/", "pos": "adj.", "en_gloss": "only on the surface, without real depth or proof", "zh_gloss": "肤浅的、表面的", "tier": "recycled", "note": "常用搭配：superficial facts / superficial analysis"}, {"term": "friction", "ipa": "/ˈfrɪk.ʃən/", "pos": "n.", "en_gloss": "small effort or resistance that slows work down", "zh_gloss": "阻力、摩擦", "tier": "recycled", "note": "职场高频比喻：add friction / reduce friction"}, {"term": "wrestle", "ipa": "/ˈres.əl/", "pos": "v.", "en_gloss": "to struggle carefully with a hard problem or decision", "zh_gloss": "反复权衡、较劲", "tier": "i+1", "note": "注意 w 不发音；常用搭配：wrestle with trade-offs"}, {"term": "cognitive", "ipa": "/ˈkɒɡ.nə.tɪv/", "pos": "adj.", "en_gloss": "connected to thinking, attention, and mental effort", "zh_gloss": "认知的、脑力的", "tier": "recycled", "note": "科技与心理高频词：cognitive effort / cognitive load"}, {"term": "constraints", "ipa": "/kənˈstreɪnts/", "pos": "n. (pl.)", "en_gloss": "real-world limits or rules that shape a decision", "zh_gloss": "约束、限制条件", "tier": "recycled", "note": "常用搭配：missing constraints / budget constraints"}];
+  const PROFILE_ID = "reader";
+  const STORAGE_KEY = "ci_reader::Why AI Makes 'Average' Work Harder to Spot::reader";
+  const PREFS_KEY = "ci_reader_prefs_v1";
+  const INIT_BIONIC = {"enabled": true, "fixation": 0.4, "saccade": 1};
+  const CARD_META = {"title": "Why AI Makes 'Average' Work Harder to Spot", "date": "2026-12-21", "learnerName": "Lin · 职场重启", "level": "B1", "examAlias": "日常重启 · ~3,200 词", "wordCount": 294, "coverage": 96.59, "takeaway": "AI 让「写得像样」几乎零成本，真正拉开差距的变成你替读者省掉认知摩擦的判断力。", "modeLabel": "i+1 降维改写", "keyChunks": ["quiet paradox", "distinguish A from B", "wrestle with trade-offs", "missing constraints"], "stats": {"id": "reader", "name": "Lin · 职场重启", "level": "B1", "exam_alias": "日常重启 · ~3,200 词", "vocab_size": 3200, "total_readings": 5, "total_words_read": 2150, "avg_coverage": 96.54, "known_count": 3, "stumbled_active_count": 4, "recent_known": ["blind spot", "gradually", "threshold"], "top_stumbled": [{"word": "cognitive", "count": 2}, {"word": "constraints", "count": 2}, {"word": "friction", "count": 2}, {"word": "superficial", "count": 1}], "recent_readings": [{"date": "2026-12-21", "title": "Why AI Makes 'Average' Work Harder to Spot", "word_count": 294, "coverage": 96.59, "mode": "adapt"}, {"date": "2026-12-21", "title": "Small Notes Beat Perfect Plans at Work", "word_count": 466, "coverage": 96.4, "mode": "adapt"}, {"date": "2026-12-21", "title": "Why Waiting for Motivation Keeps Busy Adults Stuck", "word_count": 420, "coverage": 95.9, "mode": "scaffold"}]}};
+
+  const savedPrefs = (() => {
+    try { return JSON.parse(localStorage.getItem(PREFS_KEY) || "{}"); } catch { return {}; }
+  })();
+  const savedArticle = (() => {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); } catch { return {}; }
+  })();
+  const state = Object.assign({
+    bionic: INIT_BIONIC.enabled,
+    fixation: INIT_BIONIC.fixation,
+    saccade: INIT_BIONIC.saccade,
+    defaultZh: false,
+    pickMode: false,
+    theme: "paper",
+    font: "serif",
+    glossView: "all",
+    fontSize: 19,
+    lineHeight: 1.85,
+    stumbled: [],
+    known: [],
+    notes: ""
+  }, savedPrefs, {
+    stumbled: Array.isArray(savedArticle.stumbled) ? savedArticle.stumbled : [],
+    known: Array.isArray(savedArticle.known) ? savedArticle.known : [],
+    notes: typeof savedArticle.notes === "string" ? savedArticle.notes : ""
+  });
+
+  const save = () => {
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify({
+        bionic: state.bionic,
+        fixation: state.fixation,
+        saccade: state.saccade,
+        defaultZh: state.defaultZh,
+        theme: state.theme,
+        font: state.font,
+        glossView: state.glossView,
+        fontSize: state.fontSize,
+        lineHeight: state.lineHeight
+      }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        stumbled: state.stumbled,
+        known: state.known,
+        notes: state.notes
+      }));
+    } catch {}
+  };
+
+  function fixLen(n, fix) {
+    if (fix <= 0 || n <= 0) return 0;
+    if (n === 1) return fix >= 0.4 ? 1 : 0;
+    if (n === 2) return 1;
+    if (n === 3) return fix >= 0.55 ? 2 : 1;
+    return Math.max(2, Math.min(n - 1, Math.ceil(n * fix)));
+  }
+
+  function splitWordPieces(token, fix) {
+    // Returns array of [boldText, restText]
+    const parts = token.split(/(-)/);
+    const out = [];
+    for (const p of parts) {
+      if (p === "-" || !p) { out.push(["", p]); continue; }
+      const m = p.match(/^([A-Za-z]+)([’'][A-Za-z]+)$/);
+      if (m) {
+        const k = fixLen(m[1].length, fix);
+        out.push([m[1].slice(0, k), m[1].slice(k) + m[2]]);
+      } else if (/^[A-Za-z]+$/.test(p)) {
+        const k = fixLen(p.length, fix);
+        out.push([p.slice(0, k), p.slice(k)]);
+      } else {
+        out.push(["", p]);
+      }
+    }
+    return out;
+  }
+
+  // Live Bionic recomputation WITHOUT touching gloss nodes or listeners
+  function safeApplyBionic() {
+    document.body.classList.toggle("bionic-off", !state.bionic || state.fixation <= 0);
+    const blocks = document.querySelectorAll("#article-body p, #article-body h2, #article-body h3, #article-body blockquote");
+    blocks.forEach(block => {
+      let idx = 0;
+      block.querySelectorAll(".bw").forEach(span => {
+        const raw = span.dataset.w || span.textContent;
+        const apply = state.bionic && state.fixation > 0 && (idx % state.saccade === 0);
+        idx++;
+        const frag = document.createDocumentFragment();
+        if (!apply) {
+          const bEl = document.createElement("b"); bEl.className = "bf"; bEl.textContent = "";
+          const rEl = document.createElement("span"); rEl.className = "br"; rEl.textContent = raw;
+          frag.append(bEl, rEl);
+        } else {
+          splitWordPieces(raw, state.fixation).forEach(([b, r]) => {
+            if (b) { const bEl = document.createElement("b"); bEl.className = "bf"; bEl.textContent = b; frag.append(bEl); }
+            if (r) { const rEl = document.createElement("span"); rEl.className = "br"; rEl.textContent = r; frag.append(rEl); }
+          });
+        }
+        span.replaceChildren(frag);
+      });
+    });
+    const btn = document.getElementById("btn-bionic");
+    btn.classList.toggle("active", state.bionic);
+    btn.textContent = state.bionic ? "仿生 开" : "仿生 关";
+  }
+
+  function syncUI() {
+    document.documentElement.dataset.theme = state.theme;
+    document.documentElement.dataset.font = state.font;
+    document.documentElement.dataset.gloss = state.glossView;
+    document.documentElement.style.setProperty("--font-size", state.fontSize + "px");
+    document.documentElement.style.setProperty("--line-height", state.lineHeight);
+    document.getElementById("sel-fixation").value = String(state.fixation);
+    document.getElementById("sel-saccade").value = String(state.saccade);
+    document.getElementById("sel-gloss").value = state.glossView;
+    document.getElementById("sel-theme").value = state.theme;
+    document.getElementById("btn-font").textContent = state.font === "serif" ? "衬线" : "无衬线";
+    document.getElementById("rng-size").value = String(state.fontSize);
+    document.getElementById("rng-lh").value = String(state.lineHeight);
+    const zhBtn = document.getElementById("btn-default-zh");
+    zhBtn.textContent = state.defaultZh ? "中文默认开" : "中文默认关";
+    zhBtn.classList.toggle("active", state.defaultZh);
+    const pickBtn = document.getElementById("btn-pick-mode");
+    pickBtn.classList.toggle("active", state.pickMode);
+    document.body.classList.toggle("pick-mode", state.pickMode);
+    const nb = document.getElementById("notes-box");
+    if (nb) nb.value = state.notes || "";
+    renderMarks();
+  }
+
+  function renderMarks() {
+    const stSet = new Set(state.stumbled);
+    const knSet = new Set(state.known);
+    document.querySelectorAll(".gl").forEach(el => {
+      const g = GLOSSES[Number(el.dataset.g) - 1];
+      if (!g) return;
+      const key = g.term.toLowerCase();
+      el.classList.toggle("is-stumbled", stSet.has(key));
+      el.classList.toggle("is-known", knSet.has(key));
+    });
+    document.querySelectorAll(".bw").forEach(el => {
+      if (el.closest(".gl")) return;
+      const key = (el.dataset.w || "").toLowerCase();
+      el.classList.toggle("is-stumbled", stSet.has(key));
+    });
+    document.getElementById("cnt-stumbled").textContent = String(state.stumbled.length);
+    document.getElementById("cnt-known").textContent = String(state.known.length);
+    const chips = document.getElementById("word-chips");
+    chips.replaceChildren();
+    state.stumbled.forEach(w => {
+      const s = document.createElement("span");
+      s.className = "chip stumbled";
+      s.textContent = "卡壳：" + w;
+      chips.appendChild(s);
+    });
+    state.known.forEach(w => {
+      const s = document.createElement("span");
+      s.className = "chip known";
+      s.textContent = "已熟：" + w;
+      chips.appendChild(s);
+    });
+  }
+
+  function toggleWord(listKey, otherKey, word) {
+    const key = word.toLowerCase();
+    const arr = new Set(state[listKey]);
+    const other = new Set(state[otherKey]);
+    if (arr.has(key)) {
+      arr.delete(key);
+    } else {
+      arr.add(key);
+      other.delete(key);
+    }
+    state[listKey] = [...arr].sort();
+    state[otherKey] = [...other].sort();
+    save();
+    renderMarks();
+  }
+
+  // Popover logic
+  const pop = document.getElementById("popover");
+  let activeTerm = null;
+  function openPopover(el, g) {
+    activeTerm = g.term;
+    document.getElementById("pop-term").textContent = g.term + (g.recycled ? " ♻" : "");
+    document.getElementById("pop-ipa").textContent = g.ipa || "";
+    const posWrap = document.getElementById("pop-pos-wrap");
+    posWrap.replaceChildren();
+    if (g.pos) {
+      const pEl = document.createElement("span");
+      pEl.className = "pop-pos";
+      pEl.textContent = g.pos;
+      posWrap.appendChild(pEl);
+    }
+    document.getElementById("pop-en").textContent = g.en_gloss || "(no English gloss)";
+    document.getElementById("pop-note").textContent = g.note || "";
+    const zhEl = document.getElementById("pop-zh");
+    zhEl.textContent = g.zh_gloss || "（无中文释义）";
+    const showZh = state.defaultZh;
+    zhEl.classList.toggle("hidden", !showZh);
+    document.getElementById("btn-pop-zh").textContent = showZh ? "隐藏中文" : "显示中文";
+    updatePopButtons();
+    pop.classList.add("open");
+    const rect = el.getBoundingClientRect();
+    const top = Math.min(window.innerHeight - pop.offsetHeight - 12, rect.bottom + 8);
+    const left = Math.max(12, Math.min(window.innerWidth - pop.offsetWidth - 12, rect.left));
+    pop.style.top = Math.max(12, top) + "px";
+    pop.style.left = left + "px";
+  }
+  function updatePopButtons() {
+    if (!activeTerm) return;
+    const k = activeTerm.toLowerCase();
+    document.getElementById("btn-pop-stumble").classList.toggle("on", state.stumbled.includes(k));
+    document.getElementById("btn-pop-known").classList.toggle("on", state.known.includes(k));
+  }
+
+  document.getElementById("article-body").addEventListener("click", (e) => {
+    const gl = e.target.closest(".gl");
+    const bw = e.target.closest(".bw");
+    if (bw && (state.pickMode || e.altKey)) {
+      e.preventDefault();
+      e.stopPropagation();
+      const raw = (bw.dataset.w || "").replace(/^[’']+|[’']+$/g, "");
+      if (raw) toggleWord("stumbled", "known", raw);
+      return;
+    }
+    if (gl) {
+      e.stopPropagation();
+      const g = GLOSSES[Number(gl.dataset.g) - 1];
+      if (g) openPopover(gl, g);
+      return;
+    }
+    pop.classList.remove("open");
+  });
+
+  document.getElementById("article-body").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const gl = e.target.closest(".gl");
+    if (!gl) return;
+    e.preventDefault();
+    const g = GLOSSES[Number(gl.dataset.g) - 1];
+    if (g) openPopover(gl, g);
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!pop.contains(e.target) && !e.target.closest(".gl")) pop.classList.remove("open");
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") pop.classList.remove("open");
+  });
+
+  // Offline Web Speech API TTS
+  const hasTTS = ("speechSynthesis" in window) && (typeof SpeechSynthesisUtterance !== "undefined");
+  const ttsBtn = document.getElementById("btn-tts-all");
+  const popSpeakBtn = document.getElementById("btn-pop-speak");
+  if (!hasTTS) {
+    if (ttsBtn) ttsBtn.style.display = "none";
+    if (popSpeakBtn) popSpeakBtn.style.display = "none";
+  }
+  let isSpeakingAll = false;
+  function stopSpeech() {
+    isSpeakingAll = false;
+    document.querySelectorAll(".speaking-para").forEach(el => el.classList.remove("speaking-para"));
+    if (hasTTS) try { window.speechSynthesis.cancel(); } catch {}
+    if (ttsBtn) { ttsBtn.classList.remove("active"); ttsBtn.textContent = "🔊 朗读"; }
+  }
+  function speakWord(text) {
+    if (!hasTTS || !text) return;
+    stopSpeech();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-US";
+    u.rate = 0.92;
+    try { window.speechSynthesis.speak(u); } catch {}
+  }
+  if (popSpeakBtn) popSpeakBtn.onclick = () => { if (activeTerm) speakWord(activeTerm); };
+  if (ttsBtn) ttsBtn.onclick = () => {
+    if (!hasTTS) return;
+    if (isSpeakingAll) { stopSpeech(); return; }
+    stopSpeech();
+    const paras = [...document.querySelectorAll("#article-body p, #article-body h2, #article-body h3, #article-body blockquote")].filter(el => el.textContent.trim());
+    if (!paras.length) return;
+    isSpeakingAll = true;
+    ttsBtn.classList.add("active");
+    ttsBtn.textContent = "⏹ 停止";
+    let pi = 0;
+    const next = () => {
+      if (!isSpeakingAll || pi >= paras.length) { stopSpeech(); return; }
+      document.querySelectorAll(".speaking-para").forEach(el => el.classList.remove("speaking-para"));
+      const el = paras[pi++];
+      el.classList.add("speaking-para");
+      const cleanTxt = el.textContent.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, "").replace(/\s+/g, " ").trim();
+      const u = new SpeechSynthesisUtterance(cleanTxt);
+      u.lang = "en-US";
+      u.rate = 0.95;
+      u.onend = next;
+      u.onerror = () => stopSpeech();
+      try { window.speechSynthesis.speak(u); } catch { stopSpeech(); }
+    };
+    next();
+  };
+
+  const mobBtn = document.getElementById("btn-mobile-settings");
+  if (mobBtn) mobBtn.onclick = () => {
+    const exp = document.getElementById("topbar").classList.toggle("expanded");
+    mobBtn.textContent = exp ? "收起 ▴" : "设置 ▾";
+  };
+  const focusBtn = document.getElementById("btn-focus");
+  if (focusBtn) focusBtn.onclick = () => {
+    const on = document.body.classList.toggle("focus-mode");
+    focusBtn.classList.toggle("active", on);
+    focusBtn.textContent = on ? "退出专注" : "专注";
+  };
+
+  document.getElementById("btn-pop-zh").onclick = () => {
+    const zh = document.getElementById("pop-zh");
+    const hidden = zh.classList.toggle("hidden");
+    document.getElementById("btn-pop-zh").textContent = hidden ? "显示中文" : "隐藏中文";
+  };
+  document.getElementById("btn-pop-stumble").onclick = () => {
+    if (!activeTerm) return;
+    toggleWord("stumbled", "known", activeTerm);
+    updatePopButtons();
+  };
+  document.getElementById("btn-pop-known").onclick = () => {
+    if (!activeTerm) return;
+    toggleWord("known", "stumbled", activeTerm);
+    updatePopButtons();
+  };
+
+  // Toolbar events
+  document.getElementById("btn-bionic").onclick = () => { state.bionic = !state.bionic; save(); safeApplyBionic(); };
+  document.getElementById("sel-fixation").onchange = (e) => { state.fixation = Number(e.target.value); state.bionic = state.fixation > 0; save(); safeApplyBionic(); };
+  document.getElementById("sel-saccade").onchange = (e) => { state.saccade = Number(e.target.value); save(); safeApplyBionic(); };
+  document.getElementById("sel-gloss").onchange = (e) => { state.glossView = e.target.value; save(); document.documentElement.dataset.gloss = state.glossView; };
+  document.getElementById("btn-default-zh").onclick = () => { state.defaultZh = !state.defaultZh; save(); syncUI(); };
+  document.getElementById("btn-pick-mode").onclick = () => { state.pickMode = !state.pickMode; save(); syncUI(); };
+  document.getElementById("sel-theme").onchange = (e) => { state.theme = e.target.value; save(); document.documentElement.dataset.theme = state.theme; };
+  document.getElementById("btn-font").onclick = () => { state.font = state.font === "serif" ? "sans" : "serif"; save(); syncUI(); };
+  document.getElementById("rng-size").oninput = (e) => { state.fontSize = Number(e.target.value); save(); document.documentElement.style.setProperty("--font-size", state.fontSize + "px"); };
+  document.getElementById("rng-lh").oninput = (e) => { state.lineHeight = Number(e.target.value); save(); document.documentElement.style.setProperty("--line-height", state.lineHeight); };
+
+  const nb = document.getElementById("notes-box");
+  if (nb) nb.oninput = (e) => { state.notes = e.target.value; save(); };
+
+  function downloadProfileCardPNG() {
+    const W = 1080, H = 1440;
+    const canvas = document.createElement("canvas");
+    canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext("2d");
+
+    const rrect = (x, y, w, h, r) => {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    };
+    const wrapLines = (text, maxW, maxLines) => {
+      const s = String(text || "").trim();
+      if (!s) return [];
+      const tokens = s.match(/[A-Za-z0-9'’-]+|[一-鿿]|[^\sA-Za-z0-9一-鿿]+|\s+/g) || [s];
+      const lines = [];
+      let cur = "";
+      const pushLine = (line) => {
+        lines.push(line.trimEnd());
+        return lines.length >= maxLines;
+      };
+      for (const tok of tokens) {
+        if (/^\s+$/.test(tok) && !cur) continue;
+        const test = cur + tok;
+        if (ctx.measureText(test).width > maxW && cur) {
+          if (pushLine(cur)) break;
+          cur = tok.trimStart();
+          while (cur && ctx.measureText(cur).width > maxW) {
+            let cut = cur.length - 1;
+            while (cut > 1 && ctx.measureText(cur.slice(0, cut)).width > maxW) cut--;
+            if (pushLine(cur.slice(0, cut))) { cur = ""; break; }
+            cur = cur.slice(cut);
+          }
+          if (lines.length >= maxLines) break;
+        } else {
+          cur = test;
+        }
+      }
+      if (cur.trim() && lines.length < maxLines) lines.push(cur.trimEnd());
+      else if (cur.trim() && lines.length === maxLines) {
+        let last = lines[maxLines - 1];
+        while (last.length > 1 && ctx.measureText(last + "…").width > maxW) last = last.slice(0, -1);
+        lines[maxLines - 1] = last.trimEnd() + "…";
+      }
+      return lines;
+    };
+    const drawPills = (label, items, yStart, bg, fg, dotColor) => {
+      if (!items.length || yStart + 52 > H - 155) return yStart;
+      ctx.font = '600 22px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillStyle = "#7B7265";
+      ctx.fillText(label, 96, yStart + 28);
+      let x = 260, y = yStart;
+      ctx.font = '500 24px -apple-system, "PingFang SC", sans-serif';
+      for (const raw of items.slice(0, 6)) {
+        const txt = String(raw);
+        const tw = ctx.measureText(txt).width;
+        const pw = tw + 42;
+        if (x + pw > W - 96 && x > 260) {
+          x = 260; y += 54;
+          if (y + 42 > H - 155) break;
+        }
+        rrect(x, y, pw, 42, 21);
+        ctx.fillStyle = bg; ctx.fill();
+        ctx.fillStyle = dotColor;
+        ctx.beginPath(); ctx.arc(x + 17, y + 21, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = fg;
+        ctx.fillText(txt, x + 30, y + 29);
+        x += pw + 12;
+      }
+      return y + 72;
+    };
+
+    // Background linen & archival ivory card (Morandi palette)
+    ctx.fillStyle = "#E7E4DF"; ctx.fillRect(0, 0, W, H);
+    rrect(36, 36, W - 72, H - 72, 32);
+    ctx.fillStyle = "#F7F5F0"; ctx.fill();
+    ctx.strokeStyle = "#DDD8CE"; ctx.lineWidth = 2; ctx.stroke();
+
+    // Top Morandi gradient accent bar inside card clip
+    ctx.save(); rrect(36, 36, W - 72, H - 72, 32); ctx.clip();
+    const topGrad = ctx.createLinearGradient(36, 36, W - 36, 36);
+    topGrad.addColorStop(0, "#A98B7C");
+    topGrad.addColorStop(0.55, "#98A39B");
+    topGrad.addColorStop(1, "#8D99A2");
+    ctx.fillStyle = topGrad; ctx.fillRect(36, 36, W - 72, 7);
+    ctx.restore();
+
+    // Masthead
+    ctx.fillStyle = "#9A7463";
+    ctx.font = '700 20px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillText("COMPREHENSIBLE INPUT  ·  阅读档案卡", 96, 118);
+    ctx.fillStyle = "#8A8A86";
+    ctx.font = '500 20px -apple-system, "PingFang SC", sans-serif';
+    const dStr = (CARD_META.date || "").replace(/-/g, ".");
+    const dW = ctx.measureText(dStr).width;
+    ctx.fillText(dStr, W - 186 - dW, 118);
+    rrect(W - 166, 90, 70, 38, 8);
+    ctx.strokeStyle = "#9A7463"; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = "#9A7463";
+    ctx.font = '700 20px Georgia, serif';
+    ctx.fillText("i+1", W - 148, 116);
+
+    // Hairline
+    ctx.fillStyle = "#DDD8CE"; ctx.fillRect(96, 148, W - 192, 2);
+
+    // Learner Identity
+    ctx.fillStyle = "#2E3033";
+    ctx.font = '700 44px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillText(CARD_META.learnerName, 96, 224);
+    const st = CARD_META.stats || {};
+    const vocab = st.vocab_size || 0;
+    const badgeTxt = [CARD_META.level, CARD_META.examAlias, vocab ? ("~" + vocab.toLocaleString() + " 词") : ""].filter(Boolean).join(" · ");
+    ctx.font = '600 22px -apple-system, "PingFang SC", sans-serif';
+    const bW = ctx.measureText(badgeTxt).width + 34;
+    rrect(96, 246, bW, 42, 21);
+    ctx.fillStyle = "#E8EAEB"; ctx.fill();
+    ctx.fillStyle = "#4C5257";
+    ctx.fillText(badgeTxt, 113, 275);
+
+    // 3 KPI cards
+    const kpis = [
+      ["累计阅读", (st.total_readings || 1) + " 篇", ((st.total_words_read || CARD_META.wordCount || 0).toLocaleString()) + " 词"],
+      ["本次覆盖率", CARD_META.coverage != null ? CARD_META.coverage.toFixed(1) + "%" : "—", (CARD_META.coverage >= 95 && CARD_META.coverage < 98.5) ? "i+1 甜点区" : CARD_META.modeLabel],
+      ["词汇标定", vocab ? "~" + vocab.toLocaleString() : CARD_META.level, "熟 " + state.known.length + " · 卡 " + state.stumbled.length]
+    ];
+    const kw = (W - 192 - 28) / 3;
+    kpis.forEach(([k, v, sub], i) => {
+      const kx = 96 + i * (kw + 14);
+      rrect(kx, 326, kw, 148, 20);
+      ctx.fillStyle = "#EFECE6"; ctx.fill();
+      ctx.strokeStyle = "#DDD8CE"; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = "#8A8A86"; ctx.font = '600 20px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(k, kx + 24, 368);
+      ctx.fillStyle = i === 1 ? "#4E6659" : "#2E3033";
+      ctx.font = '700 38px Georgia, "PingFang SC", serif';
+      ctx.fillText(v, kx + 24, 418);
+      ctx.fillStyle = "#5C5E62"; ctx.font = '500 19px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(sub, kx + 24, 452);
+    });
+
+    // Sweet-spot bar
+    ctx.fillStyle = "#8A8A86"; ctx.font = '500 18px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillText("80%", 96, 514);
+    ctx.fillStyle = "#4E6659"; ctx.font = '600 18px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillText("95%–98.4% 甜点区", 96 + (W - 192) * 0.72, 514);
+    rrect(96, 526, W - 192, 16, 8);
+    ctx.fillStyle = "#E5E2DB"; ctx.fill();
+    rrect(96 + (W - 192) * 0.75, 526, (W - 192) * 0.17, 16, 4);
+    ctx.fillStyle = "rgba(110, 133, 120, 0.42)"; ctx.fill();
+    const covVal = CARD_META.coverage != null ? CARD_META.coverage : 96.5;
+    const markerX = 96 + Math.max(0, Math.min(1, (covVal - 80) / 20)) * (W - 192);
+    rrect(markerX - 5, 519, 10, 30, 5);
+    ctx.fillStyle = "#9A7463"; ctx.fill();
+
+    // Content takeaway box
+    rrect(96, 586, W - 192, 268, 22);
+    ctx.fillStyle = "#F1EEE8"; ctx.fill();
+    ctx.fillStyle = "#9A7463";
+    rrect(96, 586, 7, 268, 3.5); ctx.fill();
+    ctx.fillStyle = "#9A7463"; ctx.font = '700 20px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillText("本次收获  ·  TAKEAWAY", 132, 632);
+    ctx.fillStyle = "#2E3033"; ctx.font = 'italic 700 30px Georgia, "Songti SC", serif';
+    const titleLines = wrapLines(CARD_META.title, W - 268, 2);
+    titleLines.forEach((l, i) => ctx.fillText(l, 132, 678 + i * 38));
+    const noteText = (state.notes && state.notes.trim()) || CARD_META.takeaway || "在 95%–98% 可理解甜点区完成本次仿生阅读。";
+    ctx.fillStyle = "#5C5E62"; ctx.font = '400 24px -apple-system, "PingFang SC", sans-serif';
+    const noteLines = wrapLines(noteText, W - 268, 3);
+    noteLines.forEach((l, i) => ctx.fillText(l, 132, 764 + i * 34));
+
+    // Vocab delta rows
+    let vy = 900;
+    vy = drawPills("今日拿下", state.known, vy, "#E6ECE8", "#4E6659", "#6E8578");
+    vy = drawPills("核心词块", CARD_META.keyChunks || [], vy, "#E8EAEB", "#4C5257", "#8E969C");
+    vy = drawPills("待复现词", state.stumbled, vy, "#F0E6E0", "#785648", "#9A7463");
+
+    // Footer
+    ctx.fillStyle = "#DDD8CE"; ctx.fillRect(96, H - 140, W - 192, 2);
+    ctx.fillStyle = "#8A8A86"; ctx.font = '500 20px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillText("Comprehensible Input + Bionic Reading", 96, H - 96);
+    const fr = "95%–98% i+1 Sweet Spot";
+    ctx.fillText(fr, W - 96 - ctx.measureText(fr).width, H - 96);
+
+    const dataUrl = canvas.toDataURL("image/png");
+    const prevImg = document.getElementById("card-preview-img");
+    const prevWrap = document.getElementById("card-preview-wrap");
+    if (prevImg && prevWrap) { prevImg.src = dataUrl; prevWrap.style.display = "block"; }
+    const a = document.createElement("a");
+    a.download = "reading-card-" + (PROFILE_ID || "learner") + "-" + (CARD_META.date || "today") + ".png";
+    a.href = dataUrl;
+    a.click();
+    document.getElementById("copy-toast").textContent = "已生成 1080×1440 阅读档案卡 PNG（微信可长按保存）";
+  }
+
+  const dlBtn = document.getElementById("btn-dl-card");
+  if (dlBtn) dlBtn.onclick = downloadProfileCardPNG;
+
+  document.getElementById("btn-copy-fb").onclick = async () => {
+    const text = [
+      `【可理解输入阅读反馈】${document.title}`,
+      `profile: ${PROFILE_ID}`,
+      `卡壳词: ${state.stumbled.join(", ") || "无"}`,
+      `已标熟: ${state.known.join(", ") || "无"}`,
+      state.notes ? `读后笔记: ${state.notes}` : "",
+      "请帮我把以上生词同步更新到我的可理解输入学习档案。"
+    ].filter(Boolean).join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      document.getElementById("copy-toast").textContent = "已复制！直接粘贴给 AI 即可更新档案";
+    } catch {
+      window.prompt("复制以下反馈：", text);
+    }
+  };
+
+  window.addEventListener("scroll", () => {
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    const pct = max > 0 ? (window.scrollY / max) * 100 : 0;
+    document.getElementById("progress-bar").style.width = pct.toFixed(1) + "%";
+  }, { passive: true });
+
+  syncUI();
+  safeApplyBionic();
+})();
+</script>
+</body>
+</html>

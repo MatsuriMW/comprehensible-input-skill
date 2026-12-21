@@ -1,5 +1,5 @@
 {
-  "description": "12-passage synthetic CEFR A1-C2 calibration corpus (2 passages per band) + 18 adversarial normalization assertions.",
+  "description": "12-passage synthetic CEFR A1-C2 calibration corpus (2 passages per band) + 30 adversarial assertions.",
   "passages": [
     {
       "id": "a1_morning",
@@ -92,6 +92,18 @@
     { "id": "possessive", "word": "learner's", "expect_min_lemma": "learner", "type": "possessive" },
     { "id": "hyphen_well_known", "word": "well-known", "expect_min_zipf": 4.0, "type": "hyphen" },
     { "id": "hyphen_hard", "word": "recalcitrant-prose", "expect_max_zipf": 3.5, "type": "hyphen" },
-    { "id": "proper_noun_excl", "sentence": "In Shanghai, Krashen gave seminars.", "level": "C1", "expect_excluded": "Krashen", "type": "proper_noun" }
+    { "id": "proper_noun_excl", "sentence": "In Shanghai, Krashen gave seminars.", "level": "C1", "expect_excluded": "Krashen", "type": "proper_noun" },
+    { "id": "cefr_core_breakfast", "word": "breakfast", "expect_min_zipf": 4.85, "type": "cefr_core" },
+    { "id": "cefr_core_milk", "word": "milk", "expect_min_zipf": 4.85, "type": "cefr_core" },
+    { "id": "cefr_core_pencil", "word": "pencil", "expect_min_zipf": 4.85, "type": "cefr_core" },
+    { "id": "cefr_core_homework", "word": "homework", "expect_min_zipf": 4.85, "type": "cefr_core" },
+    { "id": "lemma_guard_theses", "word": "theses", "expect_max_zipf": 4.2, "type": "lemma_guard" },
+    { "id": "lemma_guard_herring", "word": "herring", "expect_max_zipf": 3.6, "type": "lemma_guard" },
+    { "id": "lemma_guard_butter", "word": "butter", "expect_max_zipf": 5.0, "type": "lemma_guard" },
+    { "id": "lemma_guard_flatter", "word": "flatter", "expect_max_zipf": 3.6, "type": "lemma_guard" },
+    { "id": "c2_i1_non_empty", "passage_id": "c2_literary_criticism", "level": "C2", "type": "i1_non_empty" },
+    { "id": "bionic_md_paste", "plain": "Many discussions about teaching English overlook the careful balance.", "marked": "**Ma**ny **discu**ssions **ab**out **teac**hing **Eng**lish **over**look¹ **t**he **car**eful **bal**ance.", "level": "B1", "type": "paste_invariance" },
+    { "id": "bionic_html_paste", "plain": "Many discussions about teaching English overlook the careful balance.", "marked": "<b>Ma</b>ny <b>discu</b>ssions <b>ab</b>out <b>teac</b>hing <b>Eng</b>lish <u><b>over</b>look</u><sup>1</sup> <b>t</b>he <b>car</b>eful <b>bal</b>ance.", "level": "B1", "type": "paste_invariance" },
+    { "id": "dotted_abbrev_clean", "sentence": "The U.S. economy grew fast, e.g. in software.", "level": "B1", "type": "no_single_letter_i2" }
   ]
 }

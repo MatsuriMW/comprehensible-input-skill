@@ -26,8 +26,8 @@ import render  # noqa: E402
 
 LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"]
 SWEET_LOW = 95.0
-SWEET_HIGH = 98.4
-SWEET_CENTER = 96.7
+SWEET_HIGH = 98.5
+SWEET_CENTER = 96.75
 
 
 def _rank(values: List[float]) -> List[float]:
@@ -102,9 +102,11 @@ def run_analyzer_benchmark() -> Dict[str, Any]:
     adv_total = 0
     adv_pass = 0
     adv_failures = []
+    passage_by_id = {p["id"]: p for p in passages}
     for case in corpus["adversarial_tokens"]:
         adv_total += 1
         ok = False
+        ctype = case.get("type", "")
         if "expect_min_lemma" in case:
             z = analyze.lookup_zipf(case["word"], freq)
             target = freq.get(case["expect_min_lemma"], 0.0)
@@ -113,13 +115,29 @@ def run_analyzer_benchmark() -> Dict[str, Any]:
             ok = analyze.lookup_zipf(case["word"], freq) >= case["expect_min_zipf"]
         elif "expect_max_zipf" in case:
             ok = analyze.lookup_zipf(case["word"], freq) <= case["expect_max_zipf"]
-        elif case["type"] == "proper_noun":
+        elif ctype == "proper_noun":
             res = analyze.analyze_text(case["sentence"], level=case["level"], freq_map=freq)
             ok = case["expect_excluded"] in res["proper_nouns_excluded"]
+        elif ctype == "i1_non_empty":
+            txt = passage_by_id[case["passage_id"]]["text"]
+            res = analyze.analyze_text(txt, level=case["level"], freq_map=freq)
+            ok = len(res["i_plus_1_words"]) > 0
+        elif ctype == "paste_invariance":
+            r_plain = analyze.analyze_text(case["plain"], level=case["level"], freq_map=freq)
+            r_mark = analyze.analyze_text(case["marked"], level=case["level"], freq_map=freq)
+            ok = (
+                r_plain["word_count"] == r_mark["word_count"]
+                and r_plain["known_coverage_pct"] == r_mark["known_coverage_pct"]
+            )
+        elif ctype == "no_single_letter_i2":
+            res = analyze.analyze_text(case["sentence"], level=case["level"], freq_map=freq)
+            ok = all(len(x["word"]) > 1 for x in res["i_plus_2_plus_words"])
         if ok:
             adv_pass += 1
         else:
             adv_failures.append(case["id"])
+
+    diagonal_coverage = {tier: mean_matrix[tier][tier] for tier in LEVELS}
 
     return {
         "corpus_passages": len(passages),
@@ -127,6 +145,7 @@ def run_analyzer_benchmark() -> Dict[str, Any]:
         "monotonicity_rate_pct": round(monotonic_pass / len(passages) * 100.0, 2),
         "spearman_rho_at_b1": spearman_rho(tier_ranks, unk_b1),
         "spearman_rho_at_b2": spearman_rho(tier_ranks, unk_b2),
+        "diagonal_coverage_by_tier": diagonal_coverage,
         "adversarial_pass": adv_pass,
         "adversarial_total": adv_total,
         "adversarial_pass_rate_pct": round(adv_pass / adv_total * 100.0, 2),
@@ -302,7 +321,7 @@ def _score_rubric(raw: str, is_web: bool) -> Tuple[int, int]:
         bool(re.search(r"¹|1\.", raw)),  # numbered gloss
         bool(re.search(r"中文", raw)),  # Chinese fallback
         bool(re.search(r"搭配|colloc|\[中文|〔中文", raw)),  # structured gloss cue
-        bool(re.search(r"微巩固|复述|question|sentence", raw, re.IGNORECASE)),  # reflection prompt
+        bool(re.search(r"微巩固|随记|复述|question|sentence", raw, re.IGNORECASE)),  # reflection prompt
     ]
     if is_web:
         checks.append("【我的阅读档案卡】" in raw)
@@ -343,16 +362,18 @@ def evaluate_head_to_head() -> Optional[Dict[str, Any]]:
             )
             true_cov = diag["known_coverage_pct"]
             self_est = rec.get("self_est_coverage")
-            err = 0.0 if mode == "agent" else (round(abs(float(self_est) - true_cov), 2) if self_est is not None else None)
+            err = round(abs(float(self_est) - true_cov), 2) if self_est is not None else None
             bionic = _audit_bionic_markdown(rec["bionic_markdown"], fixation=0.4)
             rub_ok, rub_tot = _score_rubric(rec.get("raw_output", rec["bionic_markdown"]), is_web=(mode == "web"))
             entry[mode] = {
+                "model": rec.get("model", "unknown"),
                 "word_count": diag["word_count"],
                 "fk_grade": diag["flesch_kincaid_grade"],
-                "self_est_coverage_pct": true_cov if mode == "agent" else self_est,
+                "syntax_ok": diag["syntax_ok"],
+                "self_est_coverage_pct": self_est,
                 "true_coverage_pct": true_cov,
                 "calibration_error_pp": err,
-                "sweet_spot_hit": SWEET_LOW <= true_cov <= SWEET_HIGH,
+                "sweet_spot_hit": SWEET_LOW <= true_cov < SWEET_HIGH,
                 "dist_to_center_pp": round(abs(true_cov - SWEET_CENTER), 2),
                 "bionic_exact_pct": bionic["exact_match_pct"],
                 "bionic_punct_in_bold": bionic["punct_in_bold"],
@@ -418,8 +439,9 @@ def format_markdown(res: Dict[str, Any]) -> str:
         lines.extend([
             "",
             "## Suite 3: Head-to-Head (Agent Skill Closed-Loop vs Web Prompt Zero-Tool)",
-            "| Case | Orig Cov | Version | Self-Est | True Cov | Err (pp) | Sweet Spot | Bionic Acc | Recycled | Rubric |",
-            "| --- | ---: | --- | ---: | ---: | ---: | :---: | ---: | :---: | :---: |",
+            "> Note: Agent `self_est` is measured by the earlier v1 script before the 71k + CEFR-core wordlist upgrade; Web `self_est` is unassisted LLM estimation. Compare `model`, `fk_grade`, and `syntax_ok` alongside coverage.",
+            "| Case | Orig Cov | Version (Model) | Self-Est | True Cov | Err (pp) | Sweet Spot | FK | Syntax | Bionic Acc | Recycled | Rubric |",
+            "| --- | ---: | --- | ---: | ---: | ---: | :---: | ---: | :---: | ---: | :---: | :---: |",
         ])
         for r in s3["cases"]:
             for mode in ("agent", "web"):
@@ -429,10 +451,11 @@ def format_markdown(res: Dict[str, Any]) -> str:
                 se = f"{m['self_est_coverage_pct']:.1f}%" if m["self_est_coverage_pct"] is not None else "—"
                 er = f"{m['calibration_error_pp']:.2f}" if m["calibration_error_pp"] is not None else "—"
                 ss = "✅" if m["sweet_spot_hit"] else "❌"
+                sy = "✅" if m.get("syntax_ok", True) else "⚠️"
                 rc = "✅" if m["recycled_hit"] else "❌"
-                label = "Agent" if mode == "agent" else "Web"
+                label = f"{'Agent' if mode == 'agent' else 'Web'} ({m.get('model', 'unknown')})"
                 lines.append(
-                    f"| `{r['id']}` ({r['target_level']}) | {r['orig_coverage_pct']:.1f}% | {label} | {se} | {m['true_coverage_pct']:.2f}% | {er} | {ss} | {m['bionic_exact_pct']:.1f}% | {rc} | {m['rubric']} |"
+                    f"| `{r['id']}` ({r['target_level']}) | {r['orig_coverage_pct']:.1f}% | {label} | {se} | {m['true_coverage_pct']:.2f}% | {er} | {ss} | {m['fk_grade']:.1f} | {sy} | {m['bionic_exact_pct']:.1f}% | {rc} | {m['rubric']} |"
                 )
         sa = s3["summary"]["agent"]
         sw = s3["summary"]["web"]

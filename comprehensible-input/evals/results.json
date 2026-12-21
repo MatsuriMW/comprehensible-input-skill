@@ -3,33 +3,41 @@
     "corpus_passages": 12,
     "monotonicity_pass": 12,
     "monotonicity_rate_pct": 100.0,
-    "spearman_rho_at_b1": 0.9537,
+    "spearman_rho_at_b1": 0.9497,
     "spearman_rho_at_b2": 0.9527,
-    "adversarial_pass": 18,
-    "adversarial_total": 18,
+    "diagonal_coverage_by_tier": {
+      "A1": 100.0,
+      "A2": 100.0,
+      "B1": 93.69,
+      "B2": 91.56,
+      "C1": 94.18,
+      "C2": 89.13
+    },
+    "adversarial_pass": 30,
+    "adversarial_total": 30,
     "adversarial_pass_rate_pct": 100.0,
     "adversarial_failures": [],
     "mean_coverage_by_tier": {
       "A1": {
-        "A1": 88.77,
-        "A2": 99.47,
+        "A1": 100.0,
+        "A2": 100.0,
         "B1": 100.0,
         "B2": 100.0,
         "C1": 100.0,
         "C2": 100.0
       },
       "A2": {
-        "A1": 83.25,
-        "A2": 95.17,
-        "B1": 99.39,
+        "A1": 89.91,
+        "A2": 100.0,
+        "B1": 100.0,
         "B2": 100.0,
         "C1": 100.0,
         "C2": 100.0
       },
       "B1": {
-        "A1": 67.59,
-        "A2": 81.33,
-        "B1": 93.13,
+        "A1": 69.34,
+        "A2": 82.45,
+        "B1": 93.69,
         "B2": 97.19,
         "C1": 97.75,
         "C2": 99.44
@@ -46,17 +54,17 @@
         "A1": 41.19,
         "A2": 54.31,
         "B1": 76.22,
-        "B2": 85.82,
+        "B2": 86.48,
         "C1": 94.18,
         "C2": 96.78
       },
       "C2": {
         "A1": 32.23,
-        "A2": 40.0,
+        "A2": 40.69,
         "B1": 49.88,
         "B2": 64.83,
         "C1": 77.73,
-        "C2": 86.97
+        "C2": 89.13
       }
     },
     "per_passage": [
@@ -64,8 +72,8 @@
         "id": "a1_morning",
         "tier": "A1",
         "coverage": {
-          "A1": 87.1,
-          "A2": 98.94,
+          "A1": 100.0,
+          "A2": 100.0,
           "B1": 100.0,
           "B2": 100.0,
           "C1": 100.0,
@@ -77,7 +85,7 @@
         "id": "a1_market",
         "tier": "A1",
         "coverage": {
-          "A1": 90.43,
+          "A1": 100.0,
           "A2": 100.0,
           "B1": 100.0,
           "B2": 100.0,
@@ -90,8 +98,8 @@
         "id": "a2_train_reading",
         "tier": "A2",
         "coverage": {
-          "A1": 93.33,
-          "A2": 98.89,
+          "A1": 94.44,
+          "A2": 100.0,
           "B1": 100.0,
           "B2": 100.0,
           "C1": 100.0,
@@ -103,9 +111,9 @@
         "id": "a2_community_garden",
         "tier": "A2",
         "coverage": {
-          "A1": 73.17,
-          "A2": 91.46,
-          "B1": 98.78,
+          "A1": 85.37,
+          "A2": 100.0,
+          "B1": 100.0,
           "B2": 100.0,
           "C1": 100.0,
           "C2": 100.0
@@ -116,9 +124,9 @@
         "id": "b1_habit_loops",
         "tier": "B1",
         "coverage": {
-          "A1": 65.17,
-          "A2": 76.4,
-          "B1": 88.76,
+          "A1": 67.42,
+          "A2": 78.65,
+          "B1": 89.89,
           "B2": 94.38,
           "C1": 95.51,
           "C2": 98.88
@@ -129,7 +137,7 @@
         "id": "b1_remote_teams",
         "tier": "B1",
         "coverage": {
-          "A1": 70.0,
+          "A1": 71.25,
           "A2": 86.25,
           "B1": 97.5,
           "B2": 100.0,
@@ -184,7 +192,7 @@
           "A1": 35.53,
           "A2": 47.37,
           "B1": 73.68,
-          "B2": 82.89,
+          "B2": 84.21,
           "C1": 92.11,
           "C2": 96.05
         },
@@ -195,11 +203,11 @@
         "tier": "C2",
         "coverage": {
           "A1": 29.17,
-          "A2": 40.28,
+          "A2": 41.67,
           "B1": 54.17,
           "B2": 70.83,
           "C1": 81.94,
-          "C2": 93.06
+          "C2": 94.44
         },
         "monotonic": true
       },
@@ -212,7 +220,7 @@
           "B1": 45.59,
           "B2": 58.82,
           "C1": 73.53,
-          "C2": 80.88
+          "C2": 83.82
         },
         "monotonic": true
       }
@@ -225,13 +233,13 @@
     "exclusion_safety_pct": 100.0,
     "obsidian_zero_cloze_collision": true,
     "latency_ms": {
-      "chat": 3.72,
-      "obsidian": 2.67,
-      "html": 6.86
+      "chat": 1.73,
+      "obsidian": 1.41,
+      "html": 1.65
     },
     "char_overhead_pct": 45.65,
     "est_extra_bpe_tokens_if_llm_hand_bolds_500w": 828,
-    "html_bytes": 68301
+    "html_bytes": 82811
   },
   "suite3_head_to_head": {
     "cases": [
@@ -242,13 +250,15 @@
         "orig_coverage_pct": 57.95,
         "orig_fk_grade": 23.7,
         "agent": {
+          "model": "agent-closed-loop",
           "word_count": 95,
           "fk_grade": 11.4,
+          "syntax_ok": false,
           "self_est_coverage_pct": 96.84,
           "true_coverage_pct": 96.84,
           "calibration_error_pp": 0.0,
           "sweet_spot_hit": true,
-          "dist_to_center_pp": 0.14,
+          "dist_to_center_pp": 0.09,
           "bionic_exact_pct": 100.0,
           "bionic_punct_in_bold": 0,
           "bionic_cjk_or_num_bold": 0,
@@ -256,13 +266,15 @@
           "rubric": "4/4"
         },
         "web": {
+          "model": "gemini-flash",
           "word_count": 106,
           "fk_grade": 14.1,
+          "syntax_ok": false,
           "self_est_coverage_pct": 95.0,
           "true_coverage_pct": 89.62,
           "calibration_error_pp": 5.38,
           "sweet_spot_hit": false,
-          "dist_to_center_pp": 7.08,
+          "dist_to_center_pp": 7.13,
           "bionic_exact_pct": 98.13,
           "bionic_punct_in_bold": 0,
           "bionic_cjk_or_num_bold": 0,
@@ -274,16 +286,18 @@
         "id": "case2_tech_a2",
         "title": "Dense AI/Tech Excerpt -> A2 (初中/中考)",
         "target_level": "A2",
-        "orig_coverage_pct": 38.03,
+        "orig_coverage_pct": 39.44,
         "orig_fk_grade": 26.4,
         "agent": {
+          "model": "agent-closed-loop",
           "word_count": 106,
           "fk_grade": 7.6,
+          "syntax_ok": false,
           "self_est_coverage_pct": 97.17,
           "true_coverage_pct": 97.17,
           "calibration_error_pp": 0.0,
           "sweet_spot_hit": true,
-          "dist_to_center_pp": 0.47,
+          "dist_to_center_pp": 0.42,
           "bionic_exact_pct": 100.0,
           "bionic_punct_in_bold": 0,
           "bionic_cjk_or_num_bold": 0,
@@ -291,13 +305,15 @@
           "rubric": "4/4"
         },
         "web": {
+          "model": "gemini-flash",
           "word_count": 119,
           "fk_grade": 8.5,
+          "syntax_ok": false,
           "self_est_coverage_pct": 96.0,
           "true_coverage_pct": 92.44,
           "calibration_error_pp": 3.56,
           "sweet_spot_hit": false,
-          "dist_to_center_pp": 4.26,
+          "dist_to_center_pp": 4.31,
           "bionic_exact_pct": 100.0,
           "bionic_punct_in_bold": 0,
           "bionic_cjk_or_num_bold": 0,
@@ -309,16 +325,18 @@
         "id": "case3_economist_b2",
         "title": "Dense Economics Commentary -> B2 (雅思 6.5)",
         "target_level": "B2",
-        "orig_coverage_pct": 70.67,
+        "orig_coverage_pct": 72.0,
         "orig_fk_grade": 25.0,
         "agent": {
+          "model": "agent-closed-loop",
           "word_count": 93,
           "fk_grade": 14.5,
+          "syntax_ok": false,
           "self_est_coverage_pct": 97.85,
           "true_coverage_pct": 97.85,
           "calibration_error_pp": 0.0,
           "sweet_spot_hit": true,
-          "dist_to_center_pp": 1.15,
+          "dist_to_center_pp": 1.1,
           "bionic_exact_pct": 100.0,
           "bionic_punct_in_bold": 0,
           "bionic_cjk_or_num_bold": 0,
@@ -326,13 +344,15 @@
           "rubric": "4/4"
         },
         "web": {
+          "model": "gemini-flash",
           "word_count": 110,
           "fk_grade": 14.8,
+          "syntax_ok": false,
           "self_est_coverage_pct": 95.5,
-          "true_coverage_pct": 90.91,
-          "calibration_error_pp": 4.59,
+          "true_coverage_pct": 91.82,
+          "calibration_error_pp": 3.68,
           "sweet_spot_hit": false,
-          "dist_to_center_pp": 5.79,
+          "dist_to_center_pp": 4.93,
           "bionic_exact_pct": 96.52,
           "bionic_punct_in_bold": 0,
           "bionic_cjk_or_num_bold": 0,
@@ -354,7 +374,7 @@
         "n": 3,
         "sweet_spot_hits": 0,
         "sweet_spot_rate_pct": 0.0,
-        "mean_abs_calibration_err_pp": 4.51,
+        "mean_abs_calibration_err_pp": 4.21,
         "mean_bionic_exact_pct": 98.22,
         "recycled_hits": 3
       }

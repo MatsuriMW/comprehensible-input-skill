@@ -43,22 +43,38 @@ def find_chromium() -> Optional[str]:
         r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
         r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
     ]
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    if local_app_data:
+        candidates.append(str(Path(local_app_data) / "Google" / "Chrome" / "Application" / "chrome.exe"))
+        candidates.append(str(Path(local_app_data) / "Microsoft" / "Edge" / "Application" / "msedge.exe"))
     for c in candidates:
         p = Path(c)
         if p.is_file():
             return str(p)
     return None
 
+
+def _safe_json_for_script(obj: Any) -> str:
+    return json.dumps(obj, ensure_ascii=False).replace("</", "<\\/").replace("<!--", "<\\!--")
+
+
+def _safe_href(url: str) -> str:
+    u = (url or "").strip()
+    if u.startswith(("http://", "https://", "mailto:", "#", "/")):
+        return u
+    return "#"
+
+
 # Match protected spans first so they are never bionic-bolded
 PROTECTED_PAT = re.compile(
-    r"(`[^`]+`)"                                         # inline code
-    r"|(\[([^\]]+)\]\(([^)]+)\))"                        # markdown link [text](url)
-    r"|(https?://[^\s<>)\]]+)"                           # bare URL
-    r"|([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})" # email
-    r"|(&[A-Za-z0-9#]+;)"                                # HTML entity
+    r"(`[^`]+`)"                                         # 1: inline code
+    r"|(!\[[^\]]*\]\([^)]+\))"                           # 2: markdown image ![alt](url)
+    r"|(\[([^\]]+)\]\(([^)]+)\))"                        # 3,4,5: markdown link [text](url)
+    r"|(https?://[^\s<>)\]]+)"                           # 6: bare URL
+    r"|([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})" # 7: email
+    r"|(&[A-Za-z0-9#]+;)"                                # 8: HTML entity
 )
 TOKEN_WORD_PAT = re.compile(r"[A-Za-z]+(?:['’-][A-Za-z]+)*")
-CJK_OR_NON_ASCII_PAT = re.compile(r"[^\x00-\x7F]")
 
 
 def to_sup(n: int) -> str:
@@ -155,6 +171,19 @@ def _tokenize_plain_segment(
     return "".join(out), idx
 
 
+def _expand_simple_inflections(term: str) -> List[str]:
+    """Generate common regular inflections for a single-word gloss term."""
+    t = term.strip()
+    if not t or not re.fullmatch(r"[A-Za-z]+", t) or len(t) < 3:
+        return []
+    out = [t + "s", t + "es", t + "ed", t + "ing"]
+    if t.endswith("e"):
+        out.extend([t + "d", t[:-1] + "ing"])
+    elif t.endswith("y") and len(t) > 3 and t[-2].lower() not in "aeiou":
+        out.extend([t[:-1] + "ies", t[:-1] + "ied"])
+    return out
+
+
 def _build_gloss_matcher(glosses: List[Dict[str, Any]]) -> Tuple[Optional[re.Pattern], Dict[str, int]]:
     """Build single longest-match-first regex mapping lowercase phrase -> 1-based gloss index."""
     if not glosses:
@@ -162,9 +191,11 @@ def _build_gloss_matcher(glosses: List[Dict[str, Any]]) -> Tuple[Optional[re.Pat
     form_to_idx: Dict[str, int] = {}
     patterns: List[str] = []
     for i, g in enumerate(glosses, start=1):
-        candidates = [g.get("term", "")]
+        term = str(g.get("term", "")).strip()
+        candidates = [term]
         for f in g.get("forms", []) or []:
             candidates.append(f)
+        candidates.extend(_expand_simple_inflections(term))
         for c in candidates:
             c = c.strip()
             if not c:
@@ -178,7 +209,7 @@ def _build_gloss_matcher(glosses: List[Dict[str, Any]]) -> Tuple[Optional[re.Pat
     if not patterns:
         return None, {}
     patterns.sort(key=len, reverse=True)
-    regex = re.compile(r"(?<![A-Za-z])(?:" + "|".join(patterns) + r")(?![A-Za-z])", re.IGNORECASE)
+    regex = re.compile(r"(?<![A-Za-z-])(?:" + "|".join(patterns) + r")(?![A-Za-z-])", re.IGNORECASE)
     return regex, form_to_idx
 
 
@@ -254,8 +285,10 @@ def render_paragraph(
             out.append(part)
         if m.group(1):  # inline code
             out.append(code_fn(m.group(1)))
-        elif m.group(2):  # markdown link [label](url)
-            label, url = m.group(3), m.group(4)
+        elif m.group(2):  # markdown image ![alt](url)
+            out.append(escape_fn(m.group(2)))
+        elif m.group(3):  # markdown link [label](url)
+            label, url = m.group(4), m.group(5)
             label_rendered, idx = _render_chunk_with_glosses(
                 label, idx, fixation, saccade, gloss_regex, form_to_idx,
                 seen_glosses, wrap_word_fn, wrap_gloss_fn, escape_fn, bionic_enabled
@@ -317,6 +350,9 @@ def _normalize_session(data: Dict[str, Any]) -> Dict[str, Any]:
     paragraphs = data.get("paragraphs", [])
     if isinstance(paragraphs, str):
         paragraphs = [p.strip() for p in re.split(r"\n{2,}", paragraphs) if p.strip()]
+    orig_paras = data.get("original_paragraphs", []) or []
+    if isinstance(orig_paras, str):
+        orig_paras = [p.strip() for p in re.split(r"\n{2,}", orig_paras) if p.strip()]
     raw_glosses = data.get("glosses", []) or []
     ordered_glosses = _order_glosses(paragraphs, raw_glosses)
     return {
@@ -328,6 +364,7 @@ def _normalize_session(data: Dict[str, Any]) -> Dict[str, Any]:
         "mode": data.get("mode", "scaffold"),
         "diagnosis": data.get("diagnosis", {}),
         "paragraphs": paragraphs,
+        "original_paragraphs": orig_paras,
         "glosses": ordered_glosses,
         "reflection": data.get("reflection", []) or [],
         "takeaway": data.get("takeaway", ""),
@@ -347,6 +384,28 @@ def _mode_label(mode: str) -> str:
         "extensive_or_level_up": "流畅泛读",
         "bionic": "仿生排版预览",
     }.get(mode, mode)
+
+
+def _unwrap_inline_emphasis_for_bionic(text: str) -> str:
+    """Strip pre-existing Markdown **bold** / __bold__ / *italic* outside protected spans."""
+    out: List[str] = []
+    pos = 0
+    for m in PROTECTED_PAT.finditer(text):
+        if m.start() > pos:
+            seg = text[pos : m.start()]
+            seg = re.sub(r"\*\*([^*]+)\*\*", r"\1", seg)
+            seg = re.sub(r"__([^_]+)__", r"\1", seg)
+            seg = re.sub(r"(?<!\*)\*([^*\n]+)\*(?!\*)", r"\1", seg)
+            out.append(seg)
+        out.append(m.group(0))
+        pos = m.end()
+    if pos < len(text):
+        seg = text[pos:]
+        seg = re.sub(r"\*\*([^*]+)\*\*", r"\1", seg)
+        seg = re.sub(r"__([^_]+)__", r"\1", seg)
+        seg = re.sub(r"(?<!\*)\*([^*\n]+)\*(?!\*)", r"\1", seg)
+        out.append(seg)
+    return "".join(out)
 
 
 def render_chat(session: Dict[str, Any], fixation: float, saccade: int, bionic_enabled: bool) -> str:
@@ -392,12 +451,14 @@ def render_chat(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
         kind, body = _split_block(p)
         if kind == "code":
             lines.append(body)
-        elif kind in ("h1", "h2", "h3"):
-            lines.append(f"#### {render_paragraph(body, fixation, saccade, gloss_regex, form_to_idx, seen, wrap_word, wrap_gloss, esc, link, code, bionic_enabled)}")
-        elif kind == "quote":
-            lines.append(f"> {render_paragraph(body, fixation, saccade, gloss_regex, form_to_idx, seen, wrap_word, wrap_gloss, esc, link, code, bionic_enabled)}")
         else:
-            lines.append(render_paragraph(body, fixation, saccade, gloss_regex, form_to_idx, seen, wrap_word, wrap_gloss, esc, link, code, bionic_enabled))
+            safe_body = _unwrap_inline_emphasis_for_bionic(body) if bionic_enabled else body
+            if kind in ("h1", "h2", "h3"):
+                lines.append(f"#### {render_paragraph(safe_body, fixation, saccade, gloss_regex, form_to_idx, seen, wrap_word, wrap_gloss, esc, link, code, bionic_enabled)}")
+            elif kind == "quote":
+                lines.append(f"> {render_paragraph(safe_body, fixation, saccade, gloss_regex, form_to_idx, seen, wrap_word, wrap_gloss, esc, link, code, bionic_enabled)}")
+            else:
+                lines.append(render_paragraph(safe_body, fixation, saccade, gloss_regex, form_to_idx, seen, wrap_word, wrap_gloss, esc, link, code, bionic_enabled))
         lines.append("")
 
     if glosses:
@@ -414,7 +475,7 @@ def render_chat(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
         lines.append("")
 
     if session["reflection"]:
-        lines.append("**读后微巩固**")
+        lines.append("**读后随记（可选）**")
         for q in session["reflection"]:
             lines.append(f"- {q}")
         lines.append("")
@@ -441,10 +502,10 @@ def render_obsidian(
         return f"<u>{inner}</u><sup>{g_idx}</sup>" if is_first else inner
 
     def esc(s: str) -> str:
-        return s
+        return s.replace("<", "&lt;").replace(">", "&gt;")
 
     def link(label: str, url: str) -> str:
-        return f'<a href="{html.escape(url, quote=True)}">{label}</a>'
+        return f'<a href="{html.escape(_safe_href(url), quote=True)}">{label}</a>'
 
     def code(c: str) -> str:
         return c
@@ -511,7 +572,7 @@ def render_obsidian(
         lines.append("")
 
     if session["reflection"]:
-        lines.append("> [!question]- 读后微巩固")
+        lines.append("> [!note]- 读后随记（可选）")
         for q in session["reflection"]:
             lines.append(f"> - {q}")
         lines.append("")
@@ -560,7 +621,7 @@ def _html_body_blocks(
         return html.escape(s)
 
     def link(label: str, url: str) -> str:
-        return f'<a href="{html.escape(url, quote=True)}" target="_blank" rel="noopener">{label}</a>'
+        return f'<a href="{html.escape(_safe_href(url), quote=True)}" target="_blank" rel="noopener">{label}</a>'
 
     def code(c: str) -> str:
         return f"<code>{html.escape(c.strip('`'))}</code>"
@@ -596,14 +657,13 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
     bar_pct = max(0.0, min(100.0, (cov_clamped - 80.0) / 20.0 * 100.0))
 
     body_html = _html_body_blocks(session, fixation, saccade, bionic_enabled, interactive=True)
-    gloss_json = json.dumps(glosses, ensure_ascii=False).replace("</", "<\\/")
-    profile_id = json.dumps(learner.get("profile_id", "self"), ensure_ascii=False)
-    storage_key = json.dumps(f"ci_reader::{session['title']}::{learner.get('profile_id', 'self')}", ensure_ascii=False)
-    init_state_json = json.dumps(
+    gloss_json = _safe_json_for_script(glosses)
+    profile_id = _safe_json_for_script(learner.get("profile_id", "self"))
+    storage_key = _safe_json_for_script(f"ci_reader::{session['title']}::{learner.get('profile_id', 'self')}")
+    init_state_json = _safe_json_for_script(
         {"enabled": bionic_enabled, "fixation": fixation, "saccade": saccade},
-        ensure_ascii=False,
     )
-    card_meta_json = json.dumps({
+    card_meta_json = _safe_json_for_script({
         "title": session["title"],
         "date": session["date"],
         "learnerName": learner.get("name", "我"),
@@ -615,16 +675,42 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
         "modeLabel": _mode_label(session["mode"]),
         "keyChunks": (session.get("key_chunks") or [g["term"] for g in glosses])[:4],
         "stats": session.get("stats") or {},
-    }, ensure_ascii=False).replace("</", "<\\/")
+    })
+    syntax_warn_html = (
+        f'<div class="diag-note" style="color:var(--accent);font-weight:600">⚠ {html.escape(diag["syntax_warning"])}</div>'
+        if diag.get("syntax_warning") else ""
+    )
+    fk_val = diag.get("fk_grade")
+    if diag.get("syntax_label"):
+        syntax_label = str(diag["syntax_label"])
+    elif diag.get("syntax_ok") is False:
+        syntax_label = "偏长难"
+    elif fk_val is not None:
+        syntax_label = "轻松" if float(fk_val) <= 8.5 else ("适中" if float(fk_val) <= 12.0 else "偏长难")
+    else:
+        syntax_label = "适中"
+    syntax_sub = f' <span class="muted" style="font-size:11px;font-weight:400">FK {fk_val}</span>' if fk_val is not None else ""
+
+    orig_html = ""
+    if session.get("original_paragraphs"):
+        op_items = "".join(f"<p>{html.escape(p)}</p>" for p in session["original_paragraphs"] if p.strip())
+        orig_html = f"""
+  <section class="card orig-card">
+    <details>
+      <summary>对照原文 <span class="muted">（建议读完后再展开核对原意）</span></summary>
+      <div class="orig-body">{op_items}</div>
+    </details>
+  </section>"""
+
     reflection_html = ""
     if session["reflection"]:
         items = "".join(f"<li>{html.escape(q)}</li>" for q in session["reflection"])
         reflection_html = f"""
         <section class="card reflection-card">
           <details open>
-            <summary>读后微巩固 <span class="muted">（1–2 题，用英文简短复述即可）</span></summary>
+            <summary>读后随记 <span class="muted">（可选：随手记一句想法或吐槽，中英文皆可）</span></summary>
             <ol class="reflection-list">{items}</ol>
-            <textarea id="notes-box" placeholder="在这里写下你的 1–2 句英文复述或想法（自动保存在本地浏览器）..."></textarea>
+            <textarea id="notes-box" placeholder="写一句你最认同、有启发或想反驳的点（中英文皆可，自动保存在本地浏览器）..."></textarea>
           </details>
         </section>
         """
@@ -711,6 +797,7 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
     position: sticky;
     top: 0;
     z-index: 50;
+    background: var(--bg);
     background: color-mix(in srgb, var(--bg) 92%, transparent);
     backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--border);
@@ -845,9 +932,10 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
   .sweet-zone {{
     position: absolute;
     left: 75%;  /* 95% on 80-100 scale */
-    width: 15%; /* 95%-98% */
+    width: 17%; /* 95%-98.4% */
     top: 0;
     bottom: 0;
+    background: rgba(110, 133, 120, 0.35);
     background: color-mix(in srgb, var(--sage) 35%, transparent);
   }}
   .sweet-marker {{
@@ -899,7 +987,7 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
   article a {{ color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }}
   /* Bionic hierarchy: strong prefix vs slightly softer suffix */
   .bf {{ font-weight: 700; color: var(--ink); }}
-  .br {{ font-weight: 400; color: color-mix(in srgb, var(--ink) 78%, var(--bg)); }}
+  .br {{ font-weight: 400; color: var(--ink-soft); color: color-mix(in srgb, var(--ink) 78%, var(--bg)); }}
   body.bionic-off .bf {{ font-weight: 400; color: inherit; }}
   body.bionic-off .br {{ color: inherit; }}
   /* Non-intrusive i+1 gloss styling */
@@ -1036,6 +1124,20 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
   .chip.stumbled {{ background: var(--danger-bg); color: var(--danger); }}
   .chip.known {{ background: var(--sage-bg); color: var(--sage); }}
   #copy-toast {{ font-size: 12px; color: var(--sage); margin-left: 8px; }}
+  .mobile-settings-btn {{ display: none; }}
+  .speaking-para {{ background: var(--sage-bg); border-radius: 6px; padding: 2px 6px; margin-left: -6px; margin-right: -6px; }}
+  .orig-body {{ margin-top: 12px; font-family: var(--reading-font); font-size: 0.92em; line-height: 1.72; color: var(--ink-soft); }}
+  .orig-body p {{ margin: 0 0 0.9em; }}
+  body.focus-mode .diag-card,
+  body.focus-mode .reflection-card,
+  body.focus-mode .orig-card {{ display: none; }}
+  @media (max-width: 640px) {{
+    .mobile-settings-btn {{ display: inline-flex; }}
+    .ctrl-extra {{ display: none; }}
+    .topbar.expanded .ctrl-extra {{ display: inline-flex; flex-wrap: wrap; }}
+    .container {{ padding: 20px 14px 72px; }}
+    h1 {{ font-size: 25px; }}
+  }}
   @media print {{
     .topbar, #progress-bar, #popover, .feedback-card {{ display: none !important; }}
     .container {{ max-width: none; padding: 0; }}
@@ -1045,10 +1147,15 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
 </head>
 <body class="{'' if bionic_enabled else 'bionic-off'}">
 <div id="progress-bar"></div>
-<header class="topbar">
+<header class="topbar" id="topbar">
   <div class="topbar-inner">
     <div class="ctrl-group">
       <button id="btn-bionic" class="{'active' if bionic_enabled else ''}">仿生 {'开' if bionic_enabled else '关'}</button>
+      <button id="btn-tts-all" title="朗读全文（离线浏览器语音）">🔊 朗读</button>
+      <button id="btn-focus" title="隐藏诊断卡片与随记栏，专注阅读">专注</button>
+      <button id="btn-mobile-settings" class="mobile-settings-btn">设置 ▾</button>
+    </div>
+    <div class="ctrl-group ctrl-extra">
       <span class="ctrl-label">强度</span>
       <select id="sel-fixation" aria-label="仿生强度">
         <option value="0">0%</option>
@@ -1064,7 +1171,7 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
         <option value="3">隔 2</option>
       </select>
     </div>
-    <div class="ctrl-group">
+    <div class="ctrl-group ctrl-extra">
       <span class="ctrl-label">提示</span>
       <select id="sel-gloss" aria-label="词块提示">
         <option value="all">全部提示</option>
@@ -1072,9 +1179,9 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
         <option value="hide">纯净隐藏</option>
       </select>
       <button id="btn-default-zh" title="弹窗默认展开中文">中文默认关</button>
-      <button id="btn-pick-mode" title="开启后点击任意单词标卡壳（或按住 Option 点击）">自由点词</button>
+      <button id="btn-pick-mode" title="开启后点击任意单词标卡壳（或按住 Alt / Option 点击）">自由点词</button>
     </div>
-    <div class="ctrl-group">
+    <div class="ctrl-group ctrl-extra">
       <select id="sel-theme" aria-label="主题">
         <option value="paper">暖纸</option>
         <option value="sepia">羊皮</option>
@@ -1109,24 +1216,26 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
       <div class="diag-grid">
         <div class="stat"><div class="stat-k">学习者等级</div><div class="stat-v">{html.escape(learner.get("level", "B2"))}</div></div>
         <div class="stat"><div class="stat-k">词数</div><div class="stat-v">{diag.get("word_count", "—")}</div></div>
-        <div class="stat"><div class="stat-k">FK 年级</div><div class="stat-v">{diag.get("fk_grade", "—")}</div></div>
-        <div class="stat"><div class="stat-k">FRE 易读度</div><div class="stat-v">{diag.get("fre", "—")}</div></div>
+        <div class="stat"><div class="stat-k">句法体感</div><div class="stat-v">{html.escape(syntax_label)}{syntax_sub}</div></div>
         <div class="stat"><div class="stat-k">标注词块</div><div class="stat-v">{len(glosses)}</div></div>
       </div>
       <div class="sweet-bar-wrap">
-        <div class="sweet-bar-labels"><span>80%</span><span>90%</span><span style="color:var(--sage);font-weight:600">95%–98% 甜点区</span><span>100%</span></div>
+        <div class="sweet-bar-labels"><span>80%</span><span>90%</span><span style="color:var(--sage);font-weight:600">95%–98.4% 甜点区</span><span>100%</span></div>
         <div class="sweet-bar">
           <div class="sweet-zone"></div>
           <div class="sweet-marker" style="left:{bar_pct:.1f}%"></div>
         </div>
       </div>
-      <div class="diag-note">{html.escape(diag.get("note", "点击带虚线词块先看英英解释；按住 Option 点击任意单词也可标记卡壳。"))}</div>
+      <div class="diag-note">{html.escape(diag.get("note", "点击带虚线词块先看英英解释；按住 Alt / Option 点击任意单词也可标记卡壳。"))}</div>
+      {syntax_warn_html}
     </details>
   </section>
 
   <article id="article-body">
     {body_html}
   </article>
+
+  {orig_html}
 
   {reflection_html}
 
@@ -1140,6 +1249,10 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
       </div>
     </div>
     <div id="word-chips" class="word-chips"></div>
+    <div id="card-preview-wrap" style="display:none;margin-top:12px;text-align:center">
+      <div class="muted" style="margin-bottom:6px">手机 / 微信如未自动下载，请<strong>长按下方图片保存到相册</strong>：</div>
+      <img id="card-preview-img" alt="阅读档案卡预览" style="width:100%;max-width:340px;border-radius:10px;border:1px solid var(--border)">
+    </div>
   </section>
 </main>
 
@@ -1153,6 +1266,7 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
   <div class="pop-note" id="pop-note"></div>
   <div class="pop-zh hidden" id="pop-zh"></div>
   <div class="pop-actions">
+    <button id="btn-pop-speak" title="朗读该词块">🔊 朗读</button>
     <button id="btn-pop-zh">显示中文</button>
     <button id="btn-pop-stumble" class="btn-stumble">标记卡壳</button>
     <button id="btn-pop-known" class="btn-known">我已认识</button>
@@ -1164,9 +1278,16 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
   const GLOSSES = {gloss_json};
   const PROFILE_ID = {profile_id};
   const STORAGE_KEY = {storage_key};
+  const PREFS_KEY = "ci_reader_prefs_v1";
   const INIT_BIONIC = {init_state_json};
   const CARD_META = {card_meta_json};
 
+  const savedPrefs = (() => {{
+    try {{ return JSON.parse(localStorage.getItem(PREFS_KEY) || "{{}}"); }} catch {{ return {{}}; }}
+  }})();
+  const savedArticle = (() => {{
+    try {{ return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{{}}"); }} catch {{ return {{}}; }}
+  }})();
   const state = Object.assign({{
     bionic: INIT_BIONIC.enabled,
     fixation: INIT_BIONIC.fixation,
@@ -1181,11 +1302,32 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
     stumbled: [],
     known: [],
     notes: ""
-  }}, (() => {{
-    try {{ return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{{}}"); }} catch {{ return {{}}; }}
-  }})());
+  }}, savedPrefs, {{
+    stumbled: Array.isArray(savedArticle.stumbled) ? savedArticle.stumbled : [],
+    known: Array.isArray(savedArticle.known) ? savedArticle.known : [],
+    notes: typeof savedArticle.notes === "string" ? savedArticle.notes : ""
+  }});
 
-  const save = () => {{ try {{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }} catch {{}} }};
+  const save = () => {{
+    try {{
+      localStorage.setItem(PREFS_KEY, JSON.stringify({{
+        bionic: state.bionic,
+        fixation: state.fixation,
+        saccade: state.saccade,
+        defaultZh: state.defaultZh,
+        theme: state.theme,
+        font: state.font,
+        glossView: state.glossView,
+        fontSize: state.fontSize,
+        lineHeight: state.lineHeight
+      }}));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({{
+        stumbled: state.stumbled,
+        known: state.known,
+        notes: state.notes
+      }}));
+    }} catch {{}}
+  }};
 
   function fixLen(n, fix) {{
     if (fix <= 0 || n <= 0) return 0;
@@ -1373,12 +1515,83 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
     pop.classList.remove("open");
   }});
 
+  document.getElementById("article-body").addEventListener("keydown", (e) => {{
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const gl = e.target.closest(".gl");
+    if (!gl) return;
+    e.preventDefault();
+    const g = GLOSSES[Number(gl.dataset.g) - 1];
+    if (g) openPopover(gl, g);
+  }});
+
   document.addEventListener("click", (e) => {{
     if (!pop.contains(e.target) && !e.target.closest(".gl")) pop.classList.remove("open");
   }});
   document.addEventListener("keydown", (e) => {{
     if (e.key === "Escape") pop.classList.remove("open");
   }});
+
+  // Offline Web Speech API TTS
+  const hasTTS = ("speechSynthesis" in window) && (typeof SpeechSynthesisUtterance !== "undefined");
+  const ttsBtn = document.getElementById("btn-tts-all");
+  const popSpeakBtn = document.getElementById("btn-pop-speak");
+  if (!hasTTS) {{
+    if (ttsBtn) ttsBtn.style.display = "none";
+    if (popSpeakBtn) popSpeakBtn.style.display = "none";
+  }}
+  let isSpeakingAll = false;
+  function stopSpeech() {{
+    isSpeakingAll = false;
+    document.querySelectorAll(".speaking-para").forEach(el => el.classList.remove("speaking-para"));
+    if (hasTTS) try {{ window.speechSynthesis.cancel(); }} catch {{}}
+    if (ttsBtn) {{ ttsBtn.classList.remove("active"); ttsBtn.textContent = "🔊 朗读"; }}
+  }}
+  function speakWord(text) {{
+    if (!hasTTS || !text) return;
+    stopSpeech();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-US";
+    u.rate = 0.92;
+    try {{ window.speechSynthesis.speak(u); }} catch {{}}
+  }}
+  if (popSpeakBtn) popSpeakBtn.onclick = () => {{ if (activeTerm) speakWord(activeTerm); }};
+  if (ttsBtn) ttsBtn.onclick = () => {{
+    if (!hasTTS) return;
+    if (isSpeakingAll) {{ stopSpeech(); return; }}
+    stopSpeech();
+    const paras = [...document.querySelectorAll("#article-body p, #article-body h2, #article-body h3, #article-body blockquote")].filter(el => el.textContent.trim());
+    if (!paras.length) return;
+    isSpeakingAll = true;
+    ttsBtn.classList.add("active");
+    ttsBtn.textContent = "⏹ 停止";
+    let pi = 0;
+    const next = () => {{
+      if (!isSpeakingAll || pi >= paras.length) {{ stopSpeech(); return; }}
+      document.querySelectorAll(".speaking-para").forEach(el => el.classList.remove("speaking-para"));
+      const el = paras[pi++];
+      el.classList.add("speaking-para");
+      const cleanTxt = el.textContent.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, "").replace(/\s+/g, " ").trim();
+      const u = new SpeechSynthesisUtterance(cleanTxt);
+      u.lang = "en-US";
+      u.rate = 0.95;
+      u.onend = next;
+      u.onerror = () => stopSpeech();
+      try {{ window.speechSynthesis.speak(u); }} catch {{ stopSpeech(); }}
+    }};
+    next();
+  }};
+
+  const mobBtn = document.getElementById("btn-mobile-settings");
+  if (mobBtn) mobBtn.onclick = () => {{
+    const exp = document.getElementById("topbar").classList.toggle("expanded");
+    mobBtn.textContent = exp ? "收起 ▴" : "设置 ▾";
+  }};
+  const focusBtn = document.getElementById("btn-focus");
+  if (focusBtn) focusBtn.onclick = () => {{
+    const on = document.body.classList.toggle("focus-mode");
+    focusBtn.classList.toggle("active", on);
+    focusBtn.textContent = on ? "退出专注" : "专注";
+  }};
 
   document.getElementById("btn-pop-zh").onclick = () => {{
     const zh = document.getElementById("pop-zh");
@@ -1427,21 +1640,42 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
       ctx.closePath();
     }};
     const wrapLines = (text, maxW, maxLines) => {{
+      const s = String(text || "").trim();
+      if (!s) return [];
+      const tokens = s.match(/[A-Za-z0-9'’-]+|[\u4e00-\u9fff]|[^\sA-Za-z0-9\u4e00-\u9fff]+|\s+/g) || [s];
       const lines = [];
       let cur = "";
-      for (const ch of String(text || "")) {{
-        const test = cur + ch;
+      const pushLine = (line) => {{
+        lines.push(line.trimEnd());
+        return lines.length >= maxLines;
+      }};
+      for (const tok of tokens) {{
+        if (/^\s+$/.test(tok) && !cur) continue;
+        const test = cur + tok;
         if (ctx.measureText(test).width > maxW && cur) {{
-          lines.push(cur);
-          cur = ch === " " ? "" : ch;
+          if (pushLine(cur)) break;
+          cur = tok.trimStart();
+          while (cur && ctx.measureText(cur).width > maxW) {{
+            let cut = cur.length - 1;
+            while (cut > 1 && ctx.measureText(cur.slice(0, cut)).width > maxW) cut--;
+            if (pushLine(cur.slice(0, cut))) {{ cur = ""; break; }}
+            cur = cur.slice(cut);
+          }}
           if (lines.length >= maxLines) break;
-        }} else {{ cur = test; }}
+        }} else {{
+          cur = test;
+        }}
       }}
-      if (cur && lines.length < maxLines) lines.push(cur);
+      if (cur.trim() && lines.length < maxLines) lines.push(cur.trimEnd());
+      else if (cur.trim() && lines.length === maxLines) {{
+        let last = lines[maxLines - 1];
+        while (last.length > 1 && ctx.measureText(last + "…").width > maxW) last = last.slice(0, -1);
+        lines[maxLines - 1] = last.trimEnd() + "…";
+      }}
       return lines;
     }};
     const drawPills = (label, items, yStart, bg, fg, dotColor) => {{
-      if (!items.length) return yStart;
+      if (!items.length || yStart + 52 > H - 155) return yStart;
       ctx.font = '600 22px -apple-system, "PingFang SC", sans-serif';
       ctx.fillStyle = "#7B7265";
       ctx.fillText(label, 96, yStart + 28);
@@ -1451,7 +1685,10 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
         const txt = String(raw);
         const tw = ctx.measureText(txt).width;
         const pw = tw + 42;
-        if (x + pw > W - 96 && x > 260) {{ x = 260; y += 54; }}
+        if (x + pw > W - 96 && x > 260) {{
+          x = 260; y += 54;
+          if (y + 42 > H - 155) break;
+        }}
         rrect(x, y, pw, 42, 21);
         ctx.fillStyle = bg; ctx.fill();
         ctx.fillStyle = dotColor;
@@ -1513,7 +1750,7 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
     // 3 KPI cards
     const kpis = [
       ["累计阅读", (st.total_readings || 1) + " 篇", ((st.total_words_read || CARD_META.wordCount || 0).toLocaleString()) + " 词"],
-      ["本次覆盖率", CARD_META.coverage != null ? CARD_META.coverage.toFixed(1) + "%" : "—", (CARD_META.coverage >= 95 && CARD_META.coverage <= 98.4) ? "i+1 甜点区" : CARD_META.modeLabel],
+      ["本次覆盖率", CARD_META.coverage != null ? CARD_META.coverage.toFixed(1) + "%" : "—", (CARD_META.coverage >= 95 && CARD_META.coverage < 98.5) ? "i+1 甜点区" : CARD_META.modeLabel],
       ["词汇标定", vocab ? "~" + vocab.toLocaleString() : CARD_META.level, "熟 " + state.known.length + " · 卡 " + state.stumbled.length]
     ];
     const kw = (W - 192 - 28) / 3;
@@ -1573,11 +1810,15 @@ def render_html(session: Dict[str, Any], fixation: float, saccade: int, bionic_e
     const fr = "95%–98% i+1 Sweet Spot";
     ctx.fillText(fr, W - 96 - ctx.measureText(fr).width, H - 96);
 
+    const dataUrl = canvas.toDataURL("image/png");
+    const prevImg = document.getElementById("card-preview-img");
+    const prevWrap = document.getElementById("card-preview-wrap");
+    if (prevImg && prevWrap) {{ prevImg.src = dataUrl; prevWrap.style.display = "block"; }}
     const a = document.createElement("a");
     a.download = "reading-card-" + (PROFILE_ID || "learner") + "-" + (CARD_META.date || "today") + ".png";
-    a.href = canvas.toDataURL("image/png");
+    a.href = dataUrl;
     a.click();
-    document.getElementById("copy-toast").textContent = "已下载 1080×1440 阅读档案卡 PNG";
+    document.getElementById("copy-toast").textContent = "已生成 1080×1440 阅读档案卡 PNG（微信可长按保存）";
   }}
 
   const dlBtn = document.getElementById("btn-dl-card");
@@ -1649,10 +1890,9 @@ def render_print_html(session: Dict[str, Any], fixation: float, saccade: int, bi
         items = "".join(f"<li>{html.escape(q)}</li>" for q in session["reflection"])
         reflection_html = f"""
         <section class="reflection-section">
-          <h2>读后微巩固 <span class="sub">（用 1–2 句英文简短复述）</span></h2>
+          <h2>读后随记 · Notes <span class="sub">（可选：随手记下启发或摘录）</span></h2>
           <ol>{items}</ol>
           <div class="write-lines">
-            <div class="wline"></div>
             <div class="wline"></div>
             <div class="wline"></div>
             <div class="wline"></div>
@@ -1821,7 +2061,7 @@ def render_print_html(session: Dict[str, Any], fixation: float, saccade: int, bi
 </head>
 <body>
   <header class="doc-header">
-    <div class="eyebrow">可理解输入 · 仿生阅读讲义</div>
+    <div class="eyebrow">可理解输入 · 英文沉浸阅读单</div>
     <h1>{html.escape(session["title"])}</h1>
     <div class="meta-row">{' &nbsp;·&nbsp; '.join(html.escape(x) for x in meta_items)}</div>
     {f'<div class="diag-note">{html.escape(diag["note"])}</div>' if diag.get("note") else ''}
@@ -1861,7 +2101,7 @@ def render_card_html(session: Dict[str, Any], for_screenshot: bool = True) -> st
         cov = stats.get("avg_coverage")
     cov_num = float(cov) if cov is not None else 96.5
     bar_pct = max(0.0, min(100.0, (cov_num - 80.0) / 20.0 * 100.0))
-    in_sweet = 95.0 <= cov_num <= 98.4
+    in_sweet = 95.0 <= cov_num < 98.5
     cov_sub = "i+1 甜点区" if in_sweet else _mode_label(session["mode"])
     cov_sub_cls = "kpi-badge sage" if in_sweet else "kpi-badge amber"
 
@@ -1869,7 +2109,7 @@ def render_card_html(session: Dict[str, Any], for_screenshot: bool = True) -> st
     identity_bits = [level]
     if exam_alias and exam_alias != level and not exam_alias.startswith("约 "):
         identity_bits.append(exam_alias)
-    if vocab_size:
+    if vocab_size and not any("词" in b for b in identity_bits):
         identity_bits.append(f"~{int(vocab_size):,} 词")
     identity_tag = " · ".join(identity_bits)
 

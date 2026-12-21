@@ -61,7 +61,77 @@ LEVEL_ALIASES: Dict[str, Tuple[str, str]] = {
     "雅思8": ("C2", "雅思 8.0+"),
     "cpe": ("C2", "CPE"),
     "原版深度": ("C2", "原版深度"),
+    # Adult / College+ zero-shame aliases
+    "重启": ("A2", "重启入门 · ~2,000 词"),
+    "重启入门": ("A2", "重启入门 · ~2,000 词"),
+    "基础重启": ("A2", "重启入门 · ~2,000 词"),
+    "久未碰英语": ("A2", "重启入门 · ~2,000 词"),
+    "退化": ("A2", "重启入门 · ~2,000 词"),
+    "日常重启": ("B1", "日常重启 · ~3,200 词"),
+    "职场重启": ("B1", "日常重启 · ~3,200 词"),
+    "四级忘光": ("B1", "日常重启 · ~3,200 词"),
+    "四级遗忘": ("B1", "日常重启 · ~3,200 词"),
+    "流畅起步": ("B2", "流畅起步 · ~4,500 词"),
+    "职场起步": ("B2", "流畅起步 · ~4,500 词"),
+    "外刊门槛": ("B2", "外刊门槛 · ~6,500 词"),
+    "职场阅读": ("B2", "外刊门槛 · ~6,500 词"),
+    "原版进阶": ("C1", "原版进阶 · ~10,000 词"),
+    "外刊进阶": ("C1", "原版进阶 · ~10,000 词"),
+    "深度原版": ("C2", "深度原版 · ~16,000 词"),
 }
+
+# 10 graded real words + 2 pseudowords (anti-overclaim LexTALE-style check)
+QUIZ_ITEMS: List[Tuple[str, Optional[float]]] = [
+    ("improve", 4.79),
+    ("ordinary", 4.42),
+    ("reliable", 4.29),
+    ("subtle", 4.08),
+    ("plonicate", None),   # pseudoword
+    ("reluctant", 3.81),
+    ("coherent", 3.63),
+    ("pragmatic", 3.49),
+    ("bremulous", None),   # pseudoword
+    ("meticulous", 3.24),
+    ("ephemeral", 2.99),
+    ("pernicious", 2.87),
+]
+
+# Tier ladder mapped from highest consistent real-word hit (0..10)
+QUIZ_TIER_VOCAB: List[int] = [
+    800, 1000, 1500, 2200, 3500, 4500, 5800, 6500, 9500, 12500, 16000,
+]
+
+
+def score_placement_quiz(checked_words: List[str]) -> Dict[str, Any]:
+    """Weighted tier placement scoring with pseudoword false-alarm penalty."""
+    checked = {w.strip().lower() for w in checked_words if w and w.strip()}
+    real_words = [(w, z) for w, z in QUIZ_ITEMS if z is not None]
+    pseudo_words = {w for w, z in QUIZ_ITEMS if z is None}
+
+    hits = [1 if w in checked else 0 for w, _ in real_words]
+    real_hits = sum(hits)
+    false_alarms = sum(1 for w in pseudo_words if w in checked)
+
+    # Best-fit threshold index k in 0..10 maximizing agreement with step model
+    # (words 0..k-1 known, k..9 unknown), favoring slightly conservative fit on ties.
+    best_k = 0
+    best_score = -1
+    for k in range(len(real_words) + 1):
+        agree = sum(1 for i, h in enumerate(hits) if (h == 1 and i < k) or (h == 0 and i >= k))
+        if agree > best_score:
+            best_score = agree
+            best_k = k
+
+    # Penalize each checked pseudoword by 2 tier steps (prevents overclaiming)
+    adj_k = max(0, best_k - false_alarms * 2)
+    vocab = QUIZ_TIER_VOCAB[adj_k]
+    return {
+        "vocab_size": vocab,
+        "level": vocab_size_to_cefr(vocab),
+        "real_hits": real_hits,
+        "false_alarms": false_alarms,
+        "tier_index": adj_k,
+    }
 
 
 def get_config_dir(override: Optional[str] = None) -> Path:
@@ -141,6 +211,12 @@ ALIAS_DEFAULT_VOCAB: Dict[str, int] = {
     "c1": 10000, "ielts7": 10000, "ielts7.5": 10000, "雅思7": 10000, "雅思7.5": 10000,
     "toefl": 10000, "托福": 10000, "cae": 10000, "外刊": 10000,
     "c2": 16000, "gre": 16000, "ielts8": 16000, "雅思8": 16000, "cpe": 16000, "原版深度": 16000,
+    "重启": 2000, "重启入门": 2000, "基础重启": 2000, "久未碰英语": 2000, "退化": 2000,
+    "日常重启": 3200, "职场重启": 3200, "四级忘光": 3200, "四级遗忘": 3200,
+    "流畅起步": 4500, "职场起步": 4500,
+    "外刊门槛": 6500, "职场阅读": 6500,
+    "原版进阶": 10000, "外刊进阶": 10000,
+    "深度原版": 16000,
 }
 
 
@@ -214,11 +290,120 @@ def parse_words(raw: Optional[str]) -> List[str]:
     out: List[str] = []
     seen = set()
     for part in raw.split(","):
-        w = part.strip().lower()
+        w = part.strip().lower().strip(".,;:!?\"'“”‘’()[]{}")
         if w and w not in seen:
             seen.add(w)
             out.append(w)
     return out
+
+
+def _csv_safe(val: Any) -> str:
+    s = "" if val is None else str(val)
+    if s and s[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + s
+    return s
+
+
+def _make_cloze(word: str, context: str) -> str:
+    if not word or not context:
+        return context
+    pat = re.compile(r"(?<![A-Za-z])(" + re.escape(word) + r")(?![A-Za-z])", re.IGNORECASE)
+    return pat.sub(lambda m: "{{c1::" + m.group(1) + "}}", context, count=1)
+
+
+def _ensure_lifetime_stats(prof: Dict[str, Any]) -> Dict[str, Any]:
+    ls = prof.get("lifetime_stats")
+    if isinstance(ls, dict) and "total_readings" in ls:
+        ls.setdefault("total_words_read", 0)
+        ls.setdefault("coverage_sum", 0.0)
+        ls.setdefault("coverage_count", 0)
+        return ls
+    hist = prof.get("reading_history", []) or []
+    covs = [float(h["coverage"]) for h in hist if h.get("coverage") is not None]
+    ls = {
+        "total_readings": len(hist),
+        "total_words_read": sum(int(h.get("word_count", 0) or 0) for h in hist),
+        "coverage_sum": round(sum(covs), 4),
+        "coverage_count": len(covs),
+    }
+    prof["lifetime_stats"] = ls
+    return ls
+
+
+def _normalize_profile_dict(data: Dict[str, Any], fallback_id: str) -> Dict[str, Any]:
+    pid = str(data.get("id") or fallback_id)
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", pid):
+        pid = re.sub(r"[^A-Za-z0-9_-]+", "_", pid).strip("_")[:64] or "imported"
+    vocab_size = clamp_vocab_size(data.get("vocab_size") or default_vocab_for_alias(data.get("level", "B2")))
+    level = str(data.get("level") or vocab_size_to_cefr(vocab_size))
+    try:
+        level, norm_alias = normalize_level(level)
+    except ValueError:
+        level = vocab_size_to_cefr(vocab_size)
+        norm_alias = f"约 {vocab_size} 词"
+    exam_alias = str(data.get("exam_alias") or norm_alias)
+    prefs = data.get("output_prefs")
+    if not isinstance(prefs, dict):
+        prefs = {"short": None, "long": None}
+    prefs.setdefault("short", None)
+    prefs.setdefault("long", None)
+    bionic = data.get("bionic")
+    if not isinstance(bionic, dict):
+        bionic = {"enabled": True, "fixation": 0.4, "saccade": 1}
+    known_words = sorted({str(w).strip().lower() for w in (data.get("known_words") or []) if str(w).strip()})
+    stumbled_raw = data.get("stumbled_words") or {}
+    stumbled: Dict[str, Dict[str, Any]] = {}
+    today = dt.date.today().isoformat()
+    if isinstance(stumbled_raw, dict):
+        for w, meta in stumbled_raw.items():
+            wl = str(w).strip().lower()
+            if not wl:
+                continue
+            if isinstance(meta, dict):
+                entry: Dict[str, Any] = {
+                    "count": max(1, int(meta.get("count", 1) or 1)),
+                    "first_seen": str(meta.get("first_seen") or meta.get("last_seen") or today),
+                    "last_seen": str(meta.get("last_seen") or today),
+                    "contexts": list(meta.get("contexts") or [])[-3:],
+                }
+                for fld in ("en_gloss", "zh_gloss", "ipa", "note"):
+                    if meta.get(fld):
+                        entry[fld] = str(meta[fld])
+                stumbled[wl] = entry
+            else:
+                stumbled[wl] = {"count": max(1, int(meta or 1)), "first_seen": today, "last_seen": today, "contexts": []}
+    hist = list(data.get("reading_history") or [])
+    prof: Dict[str, Any] = {
+        "id": pid,
+        "name": str(data.get("name") or pid),
+        "role": data.get("role") if data.get("role") in ("self", "reader", "student") else "self",
+        "level": level,
+        "exam_alias": exam_alias,
+        "vocab_size": vocab_size,
+        "short_word_threshold": int(data.get("short_word_threshold") or 400),
+        "output_prefs": prefs,
+        "bionic": bionic,
+        "gloss_style": data.get("gloss_style") if data.get("gloss_style") in VALID_GLOSS_STYLES else "en_then_zh",
+        "known_words": known_words,
+        "stumbled_words": stumbled,
+        "reading_history": hist[-100:],
+    }
+    if isinstance(data.get("lifetime_stats"), dict):
+        prof["lifetime_stats"] = dict(data["lifetime_stats"])
+    _ensure_lifetime_stats(prof)
+    return prof
+
+
+def _list_profile_ids(cfg_dir: Path) -> List[str]:
+    pdir = _profiles_dir(cfg_dir)
+    if not pdir.exists():
+        return []
+    ids: List[str] = []
+    for f in sorted(pdir.glob("*.json")):
+        data = _read_json(f, None)
+        if isinstance(data, dict) and data.get("id"):
+            ids.append(str(data["id"]))
+    return ids
 
 
 def resolve_profile_id(cfg_dir: Path, profile_id: Optional[str]) -> str:
@@ -319,6 +504,7 @@ def cmd_init(args: argparse.Namespace) -> int:
         existing["exam_alias"] = alias
         existing["vocab_size"] = vocab_size
         existing["short_word_threshold"] = args.short_threshold
+        _ensure_lifetime_stats(existing)
         prof = existing
     else:
         prof = {
@@ -335,6 +521,7 @@ def cmd_init(args: argparse.Namespace) -> int:
             "known_words": [],
             "stumbled_words": {},
             "reading_history": [],
+            "lifetime_stats": {"total_readings": 0, "total_words_read": 0, "coverage_sum": 0.0, "coverage_count": 0},
         }
     save_profile(cfg_dir, prof)
     cfg = load_config(cfg_dir)
@@ -356,6 +543,43 @@ def cmd_switch(args: argparse.Namespace) -> int:
     cfg["active_profile"] = args.profile
     _write_json(_config_path(cfg_dir), cfg)
     print(json.dumps({"ok": True, "active_profile": args.profile}, ensure_ascii=False))
+    return 0
+
+
+def cmd_rename(args: argparse.Namespace) -> int:
+    cfg_dir = get_config_dir(args.config_dir)
+    pid = resolve_profile_id(cfg_dir, args.profile)
+    prof = load_profile(cfg_dir, pid)
+    if prof is None:
+        print(f"Error: profile {pid!r} does not exist.", file=sys.stderr)
+        return 1
+    new_name = args.name.strip()
+    if not new_name:
+        raise ValueError("--name cannot be empty.")
+    prof["name"] = new_name
+    save_profile(cfg_dir, prof)
+    print(json.dumps({"ok": True, "id": pid, "name": new_name}, ensure_ascii=False))
+    return 0
+
+
+def cmd_delete(args: argparse.Namespace) -> int:
+    cfg_dir = get_config_dir(args.config_dir)
+    pid = args.profile
+    p = _profile_path(cfg_dir, pid)
+    if not p.exists():
+        print(f"Error: profile {pid!r} does not exist.", file=sys.stderr)
+        return 1
+    all_ids = _list_profile_ids(cfg_dir)
+    if len(all_ids) <= 1:
+        print("Error: cannot delete the only remaining profile.", file=sys.stderr)
+        return 1
+    p.unlink()
+    cfg = load_config(cfg_dir)
+    if cfg["active_profile"] == pid:
+        remaining = [x for x in all_ids if x != pid]
+        cfg["active_profile"] = remaining[0]
+        _write_json(_config_path(cfg_dir), cfg)
+    print(json.dumps({"ok": True, "deleted": pid, "active_profile": cfg["active_profile"]}, ensure_ascii=False))
     return 0
 
 
@@ -382,16 +606,18 @@ def cmd_set_prefs(args: argparse.Namespace) -> int:
         bionic["saccade"] = args.saccade
     if args.gloss_style is not None:
         prof["gloss_style"] = args.gloss_style
+    old_level = prof.get("level")
     if args.vocab_size is not None:
         prof["vocab_size"] = clamp_vocab_size(args.vocab_size)
         prof["level"] = vocab_size_to_cefr(prof["vocab_size"])
-        if str(prof.get("exam_alias", "")).startswith("约 "):
+        if prof["level"] != old_level or str(prof.get("exam_alias", "")).startswith("约 "):
             prof["exam_alias"] = f"约 {prof['vocab_size']} 词"
     if args.adjust_vocab is not None:
+        old_level = prof.get("level")
         base_v = int(prof.get("vocab_size") or default_vocab_for_alias(prof.get("level", "B2")))
         prof["vocab_size"] = clamp_vocab_size(base_v + args.adjust_vocab)
         prof["level"] = vocab_size_to_cefr(prof["vocab_size"])
-        if str(prof.get("exam_alias", "")).startswith("约 "):
+        if prof["level"] != old_level or str(prof.get("exam_alias", "")).startswith("约 "):
             prof["exam_alias"] = f"约 {prof['vocab_size']} 词"
     save_profile(cfg_dir, prof)
     print(
@@ -400,6 +626,7 @@ def cmd_set_prefs(args: argparse.Namespace) -> int:
                 "ok": True,
                 "id": pid,
                 "level": prof["level"],
+                "exam_alias": prof.get("exam_alias", ""),
                 "vocab_size": prof.get("vocab_size"),
                 "output_prefs": prefs,
                 "bionic": bionic,
@@ -412,6 +639,35 @@ def cmd_set_prefs(args: argparse.Namespace) -> int:
     return 0
 
 
+def _load_gloss_lookup(gloss_json_path: Optional[str]) -> Dict[str, Dict[str, str]]:
+    if not gloss_json_path:
+        return {}
+    p = Path(gloss_json_path).expanduser()
+    if not p.exists():
+        return {}
+    data = json.loads(p.read_text(encoding="utf-8"))
+    gloss_list = data.get("glosses", []) if isinstance(data, dict) else (data if isinstance(data, list) else [])
+    out: Dict[str, Dict[str, str]] = {}
+    for g in gloss_list:
+        if not isinstance(g, dict):
+            continue
+        meta = {
+            k: str(g[k]).strip()
+            for k in ("en_gloss", "zh_gloss", "ipa", "note")
+            if g.get(k)
+        }
+        if not meta:
+            continue
+        term = str(g.get("term", "")).strip().lower()
+        if term:
+            out[term] = meta
+        for f in g.get("forms", []) or []:
+            fl = str(f).strip().lower()
+            if fl:
+                out[fl] = meta
+    return out
+
+
 def cmd_mark(args: argparse.Namespace) -> int:
     cfg_dir = get_config_dir(args.config_dir)
     pid = resolve_profile_id(cfg_dir, args.profile)
@@ -422,6 +678,7 @@ def cmd_mark(args: argparse.Namespace) -> int:
     today = dt.date.today().isoformat()
     known = set(prof.get("known_words", []))
     stumbled: Dict[str, Dict[str, Any]] = prof.setdefault("stumbled_words", {})
+    gloss_lookup = _load_gloss_lookup(args.gloss_json)
 
     added_known = []
     graduated = []
@@ -443,6 +700,16 @@ def cmd_mark(args: argparse.Namespace) -> int:
             if args.context not in ctxs:
                 ctxs.append(args.context)
             entry["contexts"] = ctxs[-3:]
+        matched = gloss_lookup.get(w, {})
+        for key, arg_val in (
+            ("en_gloss", args.en_gloss),
+            ("zh_gloss", args.zh_gloss),
+            ("ipa", args.ipa),
+            ("note", args.note),
+        ):
+            val = arg_val or matched.get(key)
+            if val:
+                entry[key] = str(val).strip()
         stumbled[w] = entry
         added_stumbled.append(w)
 
@@ -467,6 +734,33 @@ def cmd_mark(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_unmark(args: argparse.Namespace) -> int:
+    cfg_dir = get_config_dir(args.config_dir)
+    pid = resolve_profile_id(cfg_dir, args.profile)
+    prof = load_profile(cfg_dir, pid)
+    if prof is None:
+        print(f"Error: profile {pid!r} does not exist.", file=sys.stderr)
+        return 1
+    known = set(prof.get("known_words", []))
+    stumbled = prof.setdefault("stumbled_words", {})
+    removed = []
+    for w in parse_words(args.words):
+        hit = False
+        if w in known:
+            known.discard(w)
+            hit = True
+        if w in stumbled:
+            stumbled.pop(w, None)
+            hit = True
+        if hit:
+            removed.append(w)
+    prof["known_words"] = sorted(known)
+    prof["stumbled_words"] = stumbled
+    save_profile(cfg_dir, prof)
+    print(json.dumps({"ok": True, "id": pid, "removed": removed}, ensure_ascii=False))
+    return 0
+
+
 def cmd_log_reading(args: argparse.Namespace) -> int:
     cfg_dir = get_config_dir(args.config_dir)
     pid = resolve_profile_id(cfg_dir, args.profile)
@@ -475,19 +769,226 @@ def cmd_log_reading(args: argparse.Namespace) -> int:
         print(f"Error: profile {pid!r} does not exist.", file=sys.stderr)
         return 1
     hist = prof.setdefault("reading_history", [])
-    entry = {
-        "date": dt.date.today().isoformat(),
+    ls = _ensure_lifetime_stats(prof)
+    today = dt.date.today().isoformat()
+    cov_rounded = round(args.coverage, 2)
+
+    if hist and not args.allow_duplicate:
+        last = hist[-1]
+        if (
+            last.get("date") == today
+            and last.get("title") == args.title
+            and int(last.get("word_count", 0)) == int(args.word_count)
+            and last.get("mode") == args.mode
+        ):
+            print(
+                json.dumps(
+                    {
+                        "ok": True,
+                        "id": pid,
+                        "duplicate_skipped": True,
+                        "entry": last,
+                        "history_total": len(hist),
+                        "lifetime_readings": ls["total_readings"],
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+            return 0
+
+    entry: Dict[str, Any] = {
+        "date": today,
         "title": args.title,
         "word_count": args.word_count,
-        "coverage": round(args.coverage, 2),
+        "coverage": cov_rounded,
         "mode": args.mode,
     }
     if args.source:
         entry["source"] = args.source
     hist.append(entry)
     prof["reading_history"] = hist[-100:]
+    ls["total_readings"] = int(ls.get("total_readings", 0)) + 1
+    ls["total_words_read"] = int(ls.get("total_words_read", 0)) + int(args.word_count)
+    ls["coverage_sum"] = round(float(ls.get("coverage_sum", 0.0)) + cov_rounded, 4)
+    ls["coverage_count"] = int(ls.get("coverage_count", 0)) + 1
     save_profile(cfg_dir, prof)
-    print(json.dumps({"ok": True, "id": pid, "entry": entry, "history_total": len(prof["reading_history"])}, ensure_ascii=False, indent=2))
+    print(
+        json.dumps(
+            {
+                "ok": True,
+                "id": pid,
+                "entry": entry,
+                "history_total": len(prof["reading_history"]),
+                "lifetime_readings": ls["total_readings"],
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+    return 0
+
+
+def cmd_unlog(args: argparse.Namespace) -> int:
+    cfg_dir = get_config_dir(args.config_dir)
+    pid = resolve_profile_id(cfg_dir, args.profile)
+    prof = load_profile(cfg_dir, pid)
+    if prof is None:
+        print(f"Error: profile {pid!r} does not exist.", file=sys.stderr)
+        return 1
+    hist = prof.setdefault("reading_history", [])
+    if not hist:
+        print("Error: reading_history is empty.", file=sys.stderr)
+        return 1
+    idx = args.index
+    if idx < -len(hist) or idx >= len(hist):
+        print(f"Error: index {idx} out of range for history of length {len(hist)}.", file=sys.stderr)
+        return 1
+    removed = hist.pop(idx)
+    ls = _ensure_lifetime_stats(prof)
+    ls["total_readings"] = max(0, int(ls.get("total_readings", 0)) - 1)
+    ls["total_words_read"] = max(0, int(ls.get("total_words_read", 0)) - int(removed.get("word_count", 0) or 0))
+    if removed.get("coverage") is not None:
+        ls["coverage_sum"] = max(0.0, round(float(ls.get("coverage_sum", 0.0)) - float(removed["coverage"]), 4))
+        ls["coverage_count"] = max(0, int(ls.get("coverage_count", 0)) - 1)
+    save_profile(cfg_dir, prof)
+    print(json.dumps({"ok": True, "id": pid, "removed": removed, "lifetime_readings": ls["total_readings"]}, ensure_ascii=False))
+    return 0
+
+
+def cmd_export_json(args: argparse.Namespace) -> int:
+    cfg_dir = get_config_dir(args.config_dir)
+    pid = resolve_profile_id(cfg_dir, args.profile)
+    prof = load_profile(cfg_dir, pid)
+    if prof is None:
+        print(f"Error: profile {pid!r} does not exist.", file=sys.stderr)
+        return 1
+    _ensure_lifetime_stats(prof)
+    content = json.dumps(prof, ensure_ascii=False, indent=2) + "\n"
+    if args.out:
+        out_path = Path(args.out).expanduser()
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(content, encoding="utf-8")
+        print(json.dumps({"ok": True, "out": str(out_path), "id": pid}, ensure_ascii=False))
+    else:
+        sys.stdout.write(content)
+    return 0
+
+
+def cmd_import_json(args: argparse.Namespace) -> int:
+    cfg_dir = get_config_dir(args.config_dir)
+    raw = json.loads(Path(args.file).expanduser().read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise ValueError("Imported JSON must be a profile object.")
+    # Allow importing a web-app full store object if user exported that
+    if "profiles" in raw and isinstance(raw["profiles"], dict) and "id" not in raw:
+        active_key = raw.get("active_id")
+        raw = raw["profiles"].get(active_key) or next(iter(raw["profiles"].values()))
+    fallback_id = args.profile or str(raw.get("id") or "imported")
+    if args.profile:
+        raw = dict(raw)
+        raw["id"] = args.profile
+    prof = _normalize_profile_dict(raw, fallback_id)
+    save_profile(cfg_dir, prof)
+    cfg = load_config(cfg_dir)
+    if args.activate or not _config_path(cfg_dir).exists():
+        cfg["active_profile"] = prof["id"]
+        _write_json(_config_path(cfg_dir), cfg)
+    print(json.dumps({"ok": True, "profile": prof, "active_profile": cfg["active_profile"]}, ensure_ascii=False, indent=2))
+    return 0
+
+
+def parse_card_text(text: str) -> Dict[str, Any]:
+    """Parse a 【我的阅读档案卡】 text block into profile fields."""
+    data: Dict[str, Any] = {}
+    m_lv = re.search(r"等级[：:]\s*([^\n（(]+)", text)
+    if m_lv:
+        lv_raw = m_lv.group(1).strip()
+        try:
+            lv, alias = normalize_level(lv_raw)
+            data["level"] = lv
+            data["exam_alias"] = alias
+        except ValueError:
+            pass
+    m_voc = re.search(r"词汇量[：:]\s*(?:约\s*)?([\d,]+)", text)
+    if m_voc:
+        data["vocab_size"] = clamp_vocab_size(int(m_voc.group(1).replace(",", "")))
+    m_read = re.search(r"累计阅读[：:]\s*(\d+)\s*篇\s*/\s*([\d,]+)\s*词", text)
+    if m_read:
+        data["lifetime_stats"] = {
+            "total_readings": int(m_read.group(1)),
+            "total_words_read": int(m_read.group(2).replace(",", "")),
+            "coverage_sum": 0.0,
+            "coverage_count": 0,
+        }
+    m_st = re.search(r"历史卡壳词[^：:]*[：:]\s*(.+)", text)
+    if m_st:
+        st_line = m_st.group(1).strip()
+        if st_line and st_line not in ("无", "（暂无）", "暂无"):
+            st_map: Dict[str, Dict[str, Any]] = {}
+            today = dt.date.today().isoformat()
+            for part in re.split(r"[,，]", st_line):
+                part = part.strip()
+                if not part:
+                    continue
+                mc = re.fullmatch(r"([A-Za-z][A-Za-z'’ -]*?)(?:\s*[×x(（]\s*(\d+)\s*[)）]?)?", part)
+                if mc:
+                    w = mc.group(1).strip().lower()
+                    cnt = int(mc.group(2)) if mc.group(2) else 1
+                    st_map[w] = {"count": max(1, cnt), "first_seen": today, "last_seen": today, "contexts": []}
+            data["stumbled_words"] = st_map
+    m_kn = re.search(r"已标熟[：:]\s*(.+)", text)
+    if m_kn:
+        kn_line = m_kn.group(1).strip()
+        if kn_line and kn_line not in ("无", "（暂无）", "暂无"):
+            data["known_words"] = [w.strip().lower() for w in re.split(r"[,，]", kn_line) if w.strip()]
+    return data
+
+
+def cmd_import_card(args: argparse.Namespace) -> int:
+    cfg_dir = get_config_dir(args.config_dir)
+    if args.file == "-":
+        text = sys.stdin.read()
+    else:
+        text = Path(args.file).expanduser().read_text(encoding="utf-8")
+    parsed = parse_card_text(text)
+    if not parsed:
+        raise ValueError("Could not parse any fields from the provided 【我的阅读档案卡】 text.")
+    pid = args.profile or resolve_profile_id(cfg_dir, None)
+    existing = load_profile(cfg_dir, pid)
+    if existing:
+        if "vocab_size" in parsed:
+            existing["vocab_size"] = parsed["vocab_size"]
+            existing["level"] = parsed.get("level") or vocab_size_to_cefr(parsed["vocab_size"])
+            existing["exam_alias"] = parsed.get("exam_alias") or f"约 {parsed['vocab_size']} 词"
+        elif "level" in parsed:
+            existing["level"] = parsed["level"]
+            existing["exam_alias"] = parsed.get("exam_alias", existing.get("exam_alias", ""))
+            existing["vocab_size"] = default_vocab_for_alias(parsed["level"])
+        if "known_words" in parsed:
+            existing["known_words"] = sorted(set(existing.get("known_words", [])) | set(parsed["known_words"]))
+        if "stumbled_words" in parsed:
+            st = existing.setdefault("stumbled_words", {})
+            for w, m in parsed["stumbled_words"].items():
+                if w not in st:
+                    st[w] = m
+                else:
+                    st[w]["count"] = max(int(st[w].get("count", 1)), int(m["count"]))
+        if "lifetime_stats" in parsed:
+            ls = _ensure_lifetime_stats(existing)
+            ls["total_readings"] = max(int(ls.get("total_readings", 0)), parsed["lifetime_stats"]["total_readings"])
+            ls["total_words_read"] = max(int(ls.get("total_words_read", 0)), parsed["lifetime_stats"]["total_words_read"])
+        prof = existing
+    else:
+        parsed["id"] = pid
+        parsed["name"] = args.name or pid
+        prof = _normalize_profile_dict(parsed, pid)
+    save_profile(cfg_dir, prof)
+    cfg = load_config(cfg_dir)
+    if args.activate or not _config_path(cfg_dir).exists():
+        cfg["active_profile"] = prof["id"]
+        _write_json(_config_path(cfg_dir), cfg)
+    print(json.dumps({"ok": True, "profile": prof, "active_profile": cfg["active_profile"]}, ensure_ascii=False, indent=2))
     return 0
 
 
@@ -506,7 +1007,10 @@ def cmd_config(args: argparse.Namespace) -> int:
         cfg["obsidian_wikilinks"] = links
         changed = True
     if args.flashcard_adapter is not None:
-        cfg["flashcard_adapter"] = args.flashcard_adapter
+        adapter = args.flashcard_adapter.strip()
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", adapter):
+            raise ValueError(f"Invalid flashcard adapter name: {adapter!r} (use letters, digits, _ or -)")
+        cfg["flashcard_adapter"] = adapter
         changed = True
     if args.short_threshold is not None:
         cfg["short_word_threshold"] = args.short_threshold
@@ -538,12 +1042,25 @@ def cmd_export_anki(args: argparse.Namespace) -> int:
     for word, meta in prof.get("stumbled_words", {}).items():
         cnt = int(meta.get("count", 0))
         if cnt >= args.min_count:
-            items.append((word, " | ".join(meta.get("contexts", [])), cnt, meta.get("last_seen", "")))
-    items.sort(key=lambda x: (-x[2], x[0]))
+            ctxs = meta.get("contexts", []) or []
+            if ctxs:
+                cloze_ctx = " | ".join([_make_cloze(word, ctxs[0])] + ctxs[1:])
+            else:
+                cloze_ctx = ""
+            items.append((
+                _csv_safe(word),
+                _csv_safe(cloze_ctx),
+                _csv_safe(meta.get("en_gloss", "")),
+                _csv_safe(meta.get("zh_gloss", "")),
+                _csv_safe(meta.get("ipa", "")),
+                cnt,
+                _csv_safe(meta.get("last_seen", "")),
+            ))
+    items.sort(key=lambda x: (-x[5], x[0]))
 
     buf = io.StringIO()
     writer = csv.writer(buf)
-    writer.writerow(["Word", "Context", "StumbleCount", "LastSeen"])
+    writer.writerow(["Word", "ClozeContext", "EnglishGloss", "ChineseGloss", "IPA", "StumbleCount", "LastSeen"])
     writer.writerows(items)
     content = buf.getvalue()
 
@@ -559,10 +1076,11 @@ def cmd_export_anki(args: argparse.Namespace) -> int:
 
 def compute_stats(prof: Dict[str, Any]) -> Dict[str, Any]:
     hist = prof.get("reading_history", []) or []
-    total_readings = len(hist)
-    total_words = sum(int(h.get("word_count", 0) or 0) for h in hist)
-    covs = [float(h["coverage"]) for h in hist if h.get("coverage") is not None]
-    avg_cov = round(sum(covs) / len(covs), 2) if covs else None
+    ls = _ensure_lifetime_stats(prof)
+    total_readings = int(ls.get("total_readings", len(hist)))
+    total_words = int(ls.get("total_words_read", 0))
+    cov_cnt = int(ls.get("coverage_count", 0))
+    avg_cov = round(float(ls.get("coverage_sum", 0.0)) / cov_cnt, 2) if cov_cnt > 0 else None
     stumbled = prof.get("stumbled_words", {}) or {}
     top_stumbled = sorted(
         [{"word": w, "count": int(m.get("count", 1))} for w, m in stumbled.items()],
@@ -626,6 +1144,9 @@ def cmd_candidates(args: argparse.Namespace) -> int:
                     "first_seen": meta.get("first_seen"),
                     "last_seen": meta.get("last_seen"),
                     "contexts": meta.get("contexts", []),
+                    "en_gloss": meta.get("en_gloss", ""),
+                    "zh_gloss": meta.get("zh_gloss", ""),
+                    "ipa": meta.get("ipa", ""),
                 }
             )
     items.sort(key=lambda x: (-x["count"], x["word"]))
@@ -650,7 +1171,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_init = sub.add_parser("init", help="Create or update a profile")
     p_init.add_argument("--profile", required=True)
     p_init.add_argument("--name", required=True)
-    p_init.add_argument("--role", choices=("self", "student"), default="self")
+    p_init.add_argument("--role", choices=("self", "reader", "student"), default="self")
     p_init.add_argument("--level", help="CEFR A1-C2 or exam alias (optional if --vocab-size is given)")
     p_init.add_argument("--vocab-size", type=int, help="Estimated reading vocabulary size (500-25000)")
     p_init.add_argument("--short-threshold", type=int, default=400)
@@ -660,6 +1181,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_switch = sub.add_parser("switch", help="Switch active profile")
     p_switch.add_argument("--profile", required=True)
     p_switch.set_defaults(func=cmd_switch)
+
+    p_ren = sub.add_parser("rename", help="Rename a profile")
+    p_ren.add_argument("--profile")
+    p_ren.add_argument("--name", required=True)
+    p_ren.set_defaults(func=cmd_rename)
+
+    p_del = sub.add_parser("delete", help="Delete a profile (cannot delete last remaining profile)")
+    p_del.add_argument("--profile", required=True)
+    p_del.set_defaults(func=cmd_delete)
 
     p_prefs = sub.add_parser("set-prefs", help="Save output format & bionic preferences")
     p_prefs.add_argument("--profile")
@@ -677,7 +1207,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_mark.add_argument("--known", help="Comma-separated mastered words")
     p_mark.add_argument("--stumbled", help="Comma-separated stumbled words")
     p_mark.add_argument("--context", help="Optional sentence or source note")
+    p_mark.add_argument("--en-gloss", help="Optional short English definition for stumbled words")
+    p_mark.add_argument("--zh-gloss", help="Optional short Chinese fallback for stumbled words")
+    p_mark.add_argument("--ipa", help="Optional IPA transcription for stumbled words")
+    p_mark.add_argument("--note", help="Optional collocation/usage note for stumbled words")
+    p_mark.add_argument("--gloss-json", help="Optional session.json path to auto-enrich stumbled words from its glosses")
     p_mark.set_defaults(func=cmd_mark)
+
+    p_unmark = sub.add_parser("unmark", help="Remove words from both known and stumbled lists")
+    p_unmark.add_argument("--profile")
+    p_unmark.add_argument("--words", required=True, help="Comma-separated words to remove")
+    p_unmark.set_defaults(func=cmd_unmark)
 
     p_log = sub.add_parser("log-reading", help="Append a completed reading session to history")
     p_log.add_argument("--profile")
@@ -686,13 +1226,37 @@ def build_parser() -> argparse.ArgumentParser:
     p_log.add_argument("--coverage", type=float, required=True)
     p_log.add_argument("--mode", required=True)
     p_log.add_argument("--source")
+    p_log.add_argument("--allow-duplicate", action="store_true", help="Allow logging identical entry twice in a row")
     p_log.set_defaults(func=cmd_log_reading)
+
+    p_unlog = sub.add_parser("unlog", help="Remove a reading history entry and update lifetime stats")
+    p_unlog.add_argument("--profile")
+    p_unlog.add_argument("--index", type=int, default=-1, help="Index into reading_history (default: -1, latest)")
+    p_unlog.set_defaults(func=cmd_unlog)
+
+    p_exj = sub.add_parser("export-json", help="Export full profile JSON for cross-device sync")
+    p_exj.add_argument("--profile")
+    p_exj.add_argument("--out", help="Output JSON path (default: stdout)")
+    p_exj.set_defaults(func=cmd_export_json)
+
+    p_imj = sub.add_parser("import-json", help="Import profile JSON (CLI or Web App format)")
+    p_imj.add_argument("--file", required=True, help="Input JSON path")
+    p_imj.add_argument("--profile", help="Override imported profile id")
+    p_imj.add_argument("--activate", action="store_true")
+    p_imj.set_defaults(func=cmd_import_json)
+
+    p_imc = sub.add_parser("import-card", help="Parse and import a 【我的阅读档案卡】 text block")
+    p_imc.add_argument("--file", default="-", help="Input text path, or '-' for stdin")
+    p_imc.add_argument("--profile", help="Target profile id")
+    p_imc.add_argument("--name", help="Display name if creating new profile")
+    p_imc.add_argument("--activate", action="store_true")
+    p_imc.set_defaults(func=cmd_import_card)
 
     p_cfg = sub.add_parser("config", help="View or update global tool configuration")
     p_cfg.add_argument("--out-dir", help="Default output dir for html/pdf")
     p_cfg.add_argument("--obsidian-dir", help="Default Obsidian output directory")
     p_cfg.add_argument("--obsidian-wikilinks", help="Comma-separated header wikilinks (no brackets)")
-    p_cfg.add_argument("--flashcard-adapter", choices=("generic", "vault-flashcard"))
+    p_cfg.add_argument("--flashcard-adapter", help="Adapter name (default: 'generic')")
     p_cfg.add_argument("--short-threshold", type=int)
     p_cfg.add_argument("--json", action="store_true")
     p_cfg.set_defaults(func=cmd_config)

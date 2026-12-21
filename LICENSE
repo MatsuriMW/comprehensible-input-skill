@@ -24,7 +24,7 @@ SOFTWARE.
 
 Third-Party Data Attribution
 
-The compressed English frequency table `comprehensible-input/assets/en_zipf.tsv.gz`
+The English frequency table `comprehensible-input/assets/en_zipf.txt`
 is derived from `wordfreq` (Robyn Speer / Luminoso Technologies, Inc.),
 https://github.com/rspeer/wordfreq, and is distributed under the
 Creative Commons Attribution-ShareAlike 4.0 International License (CC BY-SA 4.0).
