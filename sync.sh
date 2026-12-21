@@ -13,4 +13,8 @@ git add -A
 git diff --cached --quiet && { echo "没有改动"; exit 0; }
 git commit -q -m "${1:-同步 skill}"
 git push -q
+if [ -f "$R/.vercel/project.json" ] && command -v vercel >/dev/null 2>&1; then
+  (cd "$R" && vercel --prod --yes > /dev/null)
+  echo "已部署至 Vercel 生产环境"
+fi
 echo "已推送：$(git log -1 --format='%h %s')"

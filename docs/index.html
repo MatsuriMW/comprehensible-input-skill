@@ -1828,6 +1828,36 @@ function updateOrigDrawer() {
   }
 }
 
+function resolveDemoKey(hashStr, searchStr) {
+  let q = "";
+  const s = String(searchStr || "");
+  if (s) {
+    if (typeof URLSearchParams === "function") {
+      try { q = (new URLSearchParams(s).get("demo") || "").trim().toLowerCase(); } catch {}
+    } else {
+      const m = s.match(/[?&]demo=([^&]+)/i);
+      if (m) q = decodeURIComponent(m[1]).trim().toLowerCase();
+    }
+  }
+  const h = String(hashStr || "").replace(/^#/, "").trim().toLowerCase();
+  const mapToken = t => {
+    if (!t) return "";
+    if (t === "1" || t === "true" || t === "demo" || t === "demo-ai" || t === "ai") return "ai";
+    if (t === "demo-biz" || t === "biz") return "biz";
+    if (t === "demo-psy" || t === "psy") return "psy";
+    if (t === "demo-hard" || t === "hard") return "hard";
+    return "";
+  };
+  return mapToken(q) || mapToken(h);
+}
+
+function applyDemoFromUrl() {
+  const h = (typeof location !== "undefined" && location.hash) ? location.hash : "";
+  const s = (typeof location !== "undefined" && location.search) ? location.search : "";
+  const key = resolveDemoKey(h, s);
+  if (key) loadDemo(key);
+}
+
 function loadDemo(key) {
   const k = String(key || "ai").toLowerCase();
   if (k === "hard") {
@@ -1841,7 +1871,11 @@ function loadDemo(key) {
     updateOrigDrawer();
     switchTab("input");
     const dc = document.getElementById("diag-card");
-    if (dc) dc.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    if (dc && typeof dc.scrollIntoView === "function") {
+      const doScroll = () => dc.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      if (typeof requestAnimationFrame === "function") requestAnimationFrame(doScroll);
+      else doScroll();
+    }
     toast(`过难原文覆盖率仅 ${lastDiag.coverage.toFixed(1)}%，点下方复制指令丢给 AI 改写`);
     return;
   }
@@ -1861,6 +1895,9 @@ function loadDemo(key) {
   renderDiag(lastDiag); renderReader(lastDiag.raw);
   updateOrigDrawer();
   switchTab("read");
+  if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
+    window.scrollTo(0, 0);
+  }
   if (d.mode === "scaffold") {
     toast(`已按外刊门槛（~${d.vocab.toLocaleString()} 词）载入 Mode B 原文脚手架示例，保留原文不改写！`);
   } else {
@@ -1887,11 +1924,7 @@ function loadWordlist() {
     pill.style.color = "var(--rose)";
     console.error(e);
   }
-  const h = (location.hash || "").toLowerCase();
-  if (h === "#demo" || h === "#demo-ai") loadDemo("ai");
-  else if (h === "#demo-biz") loadDemo("biz");
-  else if (h === "#demo-psy") loadDemo("psy");
-  else if (h === "#demo-hard") loadDemo("hard");
+  applyDemoFromUrl();
 }
 
 function initUI() {
@@ -2204,6 +2237,9 @@ function initUI() {
     r.readAsText(f);
   };
 
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("hashchange", applyDemoFromUrl);
+  }
   syncPrefs();
   renderProfileUI();
   loadWordlist();

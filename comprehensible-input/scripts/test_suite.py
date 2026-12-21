@@ -511,7 +511,7 @@ global.document = doc;
 global.location = { hash: '' };
 global.localStorage = { getItem: k => storeMap[k] || null, setItem: (k, v) => { storeMap[k] = v; } };
 global.console = console;
-const fn = new Function(src + "\nreturn { freqMap, curProf, parseInputWithGlosses, renderReader, analyzeText, buildAIPrompt, scoreQuiz, makeCloze, csvSafe, DEMO_LIBRARY, DEMO_SWEET_TEXT };");
+const fn = new Function(src + "\nreturn { freqMap, curProf, parseInputWithGlosses, renderReader, analyzeText, buildAIPrompt, scoreQuiz, makeCloze, csvSafe, DEMO_LIBRARY, DEMO_SWEET_TEXT, resolveDemoKey, loadDemo };");
 const api = fn();
 if (api.freqMap.size < 60000) throw new Error('freqMap too small: ' + api.freqMap.size);
 if (api.freqMap.get('breakfast') < 4.85) throw new Error('cefr core missing breakfast');
@@ -532,6 +532,28 @@ for (const d of api.DEMO_LIBRARY) {
   }
 }
 api.curProf().vocab_size = 3200;
+const keyChecks = [
+  ["#demo-ai", "", "ai"],
+  ["#demo-biz", "", "biz"],
+  ["#demo-psy", "", "psy"],
+  ["#demo-hard", "", "hard"],
+  ["#demo", "", "ai"],
+  ["", "?demo=psy", "psy"],
+  ["", "?demo=1", "ai"],
+  ["", "", ""],
+];
+for (const [h, s, exp] of keyChecks) {
+  const got = api.resolveDemoKey(h, s);
+  if (got !== exp) throw new Error('resolveDemoKey(' + h + ',' + s + ')=' + got + ' expected ' + exp);
+}
+api.loadDemo("biz");
+if (doc.getElementById("inp-title").value !== "Why Smart Teams Still Make Bad Decisions") {
+  throw new Error('loadDemo(biz) title mismatch: ' + doc.getElementById("inp-title").value);
+}
+const bizDiag = api.analyzeText(doc.getElementById("inp-text").value);
+if (bizDiag.coverage < 95.0 || bizDiag.coverage >= 98.5) {
+  throw new Error('loadDemo(biz) coverage out of sweet spot: ' + bizDiag.coverage);
+}
 const diag = api.analyzeText("Every day I walk to school and read simple books with my friend.");
 if (diag.verdict !== 'too_easy' && diag.verdict !== 'sweet_spot') throw new Error('unexpected verdict ' + diag.verdict);
 const pr = (() => { global.lastDiag = diag; return ''; })();
