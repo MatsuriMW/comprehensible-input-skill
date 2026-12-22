@@ -136,10 +136,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     --sage: #6E8578;
     --sage-dark: #4E6659;
     --sage-bg: #E6ECE8;
+    --sage-btn-bg: #4E6659;
+    --sage-btn-fg: #fff;
     --slate: #8E969C;
     --slate-dark: #4C5257;
     --slate-bg: #E8EAEB;
     --rose: #A36B6B;
+    --rose-dark: #884949;
     --rose-bg: #F3E7E7;
     --reading-font: "Georgia", "Songti SC", "STSong", "PingFang SC", serif;
     --ui-font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
@@ -171,10 +174,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     --sage: #88A394;
     --sage-dark: #A1BBAE;
     --sage-bg: rgba(136, 163, 148, 0.15);
+    --sage-btn-bg: #4E6659;
+    --sage-btn-fg: #fff;
     --slate: #9CA6AE;
     --slate-dark: #C2CBD1;
     --slate-bg: rgba(156, 166, 174, 0.15);
     --rose: #C99595;
+    --rose-dark: #E2B0B0;
     --rose-bg: rgba(201, 149, 149, 0.16);
   }
   [data-font="sans"] {
@@ -367,12 +373,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     border-color: var(--accent);
   }
   .btn-sage {
-    background: var(--sage);
-    color: #fff;
-    border-color: var(--sage);
+    background: var(--sage-btn-bg);
+    color: var(--sage-btn-fg);
+    border-color: var(--sage-btn-bg);
   }
   .btn-danger {
-    color: var(--rose);
+    color: var(--rose-dark);
     border-color: var(--rose);
     background: var(--rose-bg);
   }
